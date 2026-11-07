@@ -61,6 +61,8 @@ Member A's platform now includes:
 
 The shared fake features and health-only HTTP skeleton remain available. Member B still needs to implement durable Telegram admission, command use cases, real AI/Telegram adapters, worker/notifier orchestration, and the complete user-facing flow. A test callback or fake feature demonstration is not the production bot.
 
+Follow the [step-by-step self-test guide](docs/self-test-guide.md) to start the platform and verify it yourself.
+
 Start with [Member A operations](docs/member-a-operations.md) and the [additive platform interfaces](docs/member-a-platform-contracts.md). The integration tests exercise real SQL and broker behavior; the fake demo does not establish those guarantees.
 
 ## Source navigation
