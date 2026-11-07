@@ -28,10 +28,46 @@ services:
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
       interval: 5s
       timeout: 5s
       retries: 12
+
+  migrate:
+    profiles: [platform]
+    build: .
+    image: cs420-assistant:local
+    env_file: .env
+    environment:
+      ASSISTANT_DATABASE_URL: postgresql+asyncpg://assistant:assistant@postgres:5432/assistant
+    command: ["uv", "run", "--no-sync", "alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  dispatcher:
+    profiles: [platform]
+    build: .
+    image: cs420-assistant:local
+    env_file: .env
+    environment:
+      ASSISTANT_DATABASE_URL: postgresql+asyncpg://assistant:assistant@postgres:5432/assistant
+      ASSISTANT_RABBITMQ_URL: amqp://assistant:assistant@rabbitmq:5672/
+      ASSISTANT_RABBITMQ_MANAGEMENT_URL: http://rabbitmq:15672
+    command: ["uv", "run", "--no-sync", "python", "-m", "ai_task_assistant.entrypoints.dispatcher"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "uv", "run", "--no-sync", "python", "-m", "ai_task_assistant.entrypoints.platform", "status", "--require-dispatcher"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 10s
 
 volumes:
   postgres-data:

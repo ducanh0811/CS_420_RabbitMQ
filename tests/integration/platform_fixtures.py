@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 async def database():
     url = PlatformSettings().database_url.get_secret_value()
     schema = "test_platform_" + uuid4().hex
-    admin = create_async_engine(url, hide_parameters=True)
+    admin = create_async_engine(url, hide_parameters=True, pool_pre_ping=True)
     engine = create_async_engine(
         url, hide_parameters=True, connect_args={"server_settings": {"search_path": schema}}
     )

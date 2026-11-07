@@ -3,12 +3,29 @@
 This plan divides the Telegram AI Task Assistant between two developers, with clear module ownership and shared integration checkpoints. Member A owns persistence, messaging, and the dispatcher. Member B owns the bot workflow, AI execution, and reply delivery. Replace these labels with your names when assigning the work.
 
 Planning basis: [module tree](module-tree.md) and [system design](system-design.md).
-The shared base now includes package/configuration/CI, initial domain rules and
-ports, broker contracts/topology, fake features, and pytest checks. These are
-starting pieces of A1/A4/B1/B4/B7, not completion of those full tasks. S1/S2 still
-need both members' review before durable adapters and workflows are implemented.
+The shared base has been extended by Member A with durable platform adapters and
+workflows, documented in the implementation handoff below. Member B still owns
+production Telegram and AI workflows. Both members should review the additive
+platform interfaces and transaction rules before merging and integrating callers.
 See [development-contracts.md](development-contracts.md) for explicit limits and
 [CONTRIBUTING.md](../CONTRIBUTING.md) for the branch and review workflow.
+
+## Member A implementation handoff
+
+Member A implementation is complete for A1 through A8. The platform has real PostgreSQL/RabbitMQ tests and an operational dispatcher. Teammate review is still pending; this status does not imply Member B's bot or the shared user-facing milestones are complete.
+
+| Task | Implementation delivered | Evidence |
+|---|---|---|
+| A1 | Locked environment retained, platform settings/logging, Docker migration and dispatcher profile | Offline configuration checks, container build and runtime health |
+| A2 | Initial Alembic schema and SQL models | Isolated upgrade/downgrade/replay and model-drift checks |
+| A3 | Transactions, update reservation, task/send claims, attempt history, chunks, rate gates | Real rollback, concurrency, due-time, ownership, and stale-token tests |
+| A4 | Compatible topology, persistent confirmed publisher, validated consumer, dead-letter policy | Real routing, mandatory returns, invalid payloads, and redelivery tests |
+| A5 | Leased outbox dispatch and dispatcher entrypoint | Real DB-to-broker dispatch and uncertain-publication tests |
+| A6 | Expired task/send/publication recovery with saved budgets | Real worker/send expiry tests and stale-writer fencing |
+| A7 | Status, heartbeat, queue counts, and explicit failed-message inspection | CLI checks and metadata-only inspection/requeue test |
+| A8 | Live service tests, explicitly gated shutdown checks, and operations guide | PostgreSQL and RabbitMQ outage recovery plus documented startup and handoff |
+
+Read [operations](member-a-operations.md) and [additive platform interfaces](member-a-platform-contracts.md). Member B can now connect admission, execution, and delivery through these interfaces. The existing in-memory fake does not yet implement every new platform operation; extending those workflow fakes belongs with Member B's caller tests.
 
 ## Scope and workload
 

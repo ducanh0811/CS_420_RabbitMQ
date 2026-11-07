@@ -1,0 +1,13 @@
+{
+  "policies": [
+    {
+      "name": "assistant-dlx",
+      "pattern": "^(ai\\.text\\.q|telegram\\.send\\.q)$",
+      "apply-to": "queues",
+      "priority": 0,
+      "definition": {
+        "dead-letter-exchange": "assistant.failed"
+      }
+    }
+  ]
+}

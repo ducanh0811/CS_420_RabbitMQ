@@ -18,6 +18,7 @@ class DispatchReport:
     published: int = 0
     failed: int = 0
     stale: int = 0
+    error_type: str | None = None
 
 
 class Dispatcher:
@@ -42,6 +43,7 @@ class Dispatcher:
 
     async def dispatch_once(self) -> DispatchReport:
         published = failed = stale = 0
+        error_type = None
         for _ in range(self.batch_size):
             # Claim just one at a time: a batch must not let later leases expire
             # while earlier publications wait on a slow broker.
@@ -56,6 +58,7 @@ class Dispatcher:
             try:
                 await self.publisher.publish(claim.message)
             except Exception as error:
+                error_type = type(error).__name__
                 failed += 1
                 now = self.clock()
                 try:
@@ -87,4 +90,4 @@ class Dispatcher:
                     # Broker may have accepted the message. Do not invent success:
                     # leave it recoverable, with the same message_id, after expiry.
                     stale += 1
-        return DispatchReport(published, failed, stale)
+        return DispatchReport(published, failed, stale, error_type)

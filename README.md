@@ -50,20 +50,18 @@ The shared contracts document defines commit, acknowledgement, and lease rules.
 
 ## What works now
 
-- Framework-free task transitions, ownership checks, processing tokens, and retry budgets.
-- Validated v1 broker envelopes for tasks, notifications, and failure events.
-- Async storage, AI, publisher, and Telegram interfaces for parallel development.
-- Ask/summarize feature handlers with an inspectable fake AI provider.
-- Deterministic Telegram text chunking and in-memory test doubles.
-- Pytest unit tests, import-boundary tests, an in-process fake feature demonstration,
-  and opt-in real PostgreSQL/RabbitMQ smoke checks.
-- A health-only HTTP skeleton, local infrastructure, and GitHub Actions CI.
+Member A's platform now includes:
 
-This is the shared base, not the completed bot. PostgreSQL models/migrations,
-transactional outbox workflows, broker publisher/consumer adapters, real Telegram
-intake/sending, worker/notifier/dispatcher processes, and a real AI provider remain
-implementation tasks. The fake demonstration does not prove durable recovery or
-the M1 acceptance milestone in the design.
+- PostgreSQL models, Alembic migrations, explicit unit-of-work transactions, update deduplication, atomic claims, attempt history, and fenced outcome writes.
+- Durable notification intents, ordered claims, saved delivery chunks, shared rate gates, and process heartbeats.
+- Persistent, mandatory, confirmed RabbitMQ publication and validated consumption with explicit durable acknowledgement decisions.
+- Transactional outbox dispatch and independent task/notification lease recovery.
+- Dispatcher process, payload-free health/status and failed-message inspection, and an optional Docker Compose platform profile.
+- Offline checks plus real PostgreSQL/RabbitMQ persistence, concurrency, and failure tests.
+
+The shared fake features and health-only HTTP skeleton remain available. Member B still needs to implement durable Telegram admission, command use cases, real AI/Telegram adapters, worker/notifier orchestration, and the complete user-facing flow. A test callback or fake feature demonstration is not the production bot.
+
+Start with [Member A operations](docs/member-a-operations.md) and the [additive platform interfaces](docs/member-a-platform-contracts.md). The integration tests exercise real SQL and broker behavior; the fake demo does not establish those guarantees.
 
 ## Source navigation
 
@@ -74,20 +72,17 @@ Paths below are relative to `src/ai_task_assistant/`, except the test paths.
 | `domain/` | Immutable task snapshots, states, ownership, leases, and notification types; standard library only |
 | `contracts/messages.py` | Pydantic v1 broker envelopes, routing keys, and message parser; shared review |
 | `application/ports/` | Async storage/UoW, AI, publisher, and sender interfaces; shared review |
-| `application/policies/` | Pure retry decisions; durable scheduling remains to be implemented |
-| `application/tasks/`, `application/notifications/`, `application/outbox/` | Ownership notes for future use cases; see the task plan |
-| `features/` | Ask/summarize handlers and registry; handlers receive the AI port |
-| `adapters/` | Fake AI, text chunking, and broker topology; PostgreSQL/Telegram packages await implementation |
-| `bootstrap/` | Settings validation and fake-demo composition; production wiring remains open |
-| `entrypoints/` | Fake CLI demo and health-only HTTP app; other process roles remain open |
-| `tests/unit/`, `tests/fakes/` | Behavior/import checks and single-process storage/Telegram doubles |
-| `tests/integration/`, `tests/e2e/` | Live service smoke checks and an explicitly fake in-process feature slice |
+| application/policies/ | Pure provider retry decisions; Member B owns normal provider retry orchestration |
+| application/tasks/ and application/notifications/ | Member B use cases remain to be implemented |
+| application/outbox/ | Dispatcher and expired task/send recovery |
+| features/ | Existing ask/summarize handlers receive the AI port |
+| adapters/outbound/postgres/ | Models, repositories, unit of work, operational controls |
+| adapters/outbound/rabbitmq/ | Topology, connections, confirmed publisher, validated consumer |
+| bootstrap/ | Shared settings, fake-demo composition, platform wiring and safe logging |
+| entrypoints/ | Dispatcher and platform CLI, fake demo, and health-only HTTP app |
+| tests/integration/ | Real platform behavior plus explicitly gated local outage checks |
 
-Start Member A's database work from `application/ports/storage.py`,
-`domain/tasks.py`, and `tests/unit/test_storage_contract.py`. Start Member B's use
-cases against those interfaces with `tests/fakes/storage.py`. The in-memory fake
-demonstrates the interface; SQL isolation and concurrent claims need real database
-tests. Extend unfinished storage operations jointly as described in the shared contracts.
+Member B should implement callers against application/ports/platform.py and the original storage interfaces. Read [platform contracts](docs/member-a-platform-contracts.md) before writing the admission, execution, and delivery workflows. The in-memory fake remains a single-process demonstration and does not implement the complete durable platform interface.
 
 ## Local setup
 
@@ -125,10 +120,11 @@ uv run pytest -m "not integration" --cov --cov-report=term-missing
 Unit tests need no external services. `uv run pytest` also collects integration
 tests but skips them unless explicitly enabled. Markers are validated strictly.
 
-For real dependency smoke tests:
+For real dependency and platform tests:
 
 ```sh
 docker compose up -d --wait
+uv run alembic upgrade head
 uv run pytest tests/integration --run-integration
 uv run python -m ai_task_assistant.adapters.outbound.rabbitmq.topology
 docker compose stop
@@ -136,9 +132,10 @@ docker compose stop
 
 PostgreSQL listens on localhost:5432, RabbitMQ on localhost:5672, and the RabbitMQ
 management UI at <http://localhost:15672> (local username/password: `assistant`).
-The service tests verify a database connection, broker topology, and confirmed
-message round trip using an isolated temporary queue. They do not test unfinished
-application persistence or recovery. Named volumes retain data across restarts.
+The service tests apply real migrations in isolated schemas and verify transaction,
+concurrency, publication, acknowledgement, and recovery behavior. Explicit service
+shutdown tests require an additional --run-fault-injection flag and are documented
+in [operations](docs/member-a-operations.md). Named volumes retain application data.
 
 Run the HTTP skeleton:
 
@@ -155,7 +152,7 @@ webhook is active yet. `docker build -t cs420-assistant .` builds this same skel
 
 | Member | Main editing area | First independent task |
 |---|---|---|
-| A: `MEMBER_A` | PostgreSQL, RabbitMQ, outbox, migrations, infrastructure, dependencies | A2: initial SQLAlchemy models/migration against shared storage interfaces |
+| A: `MEMBER_A` | PostgreSQL, RabbitMQ, outbox, migrations, infrastructure, dependencies | Maintain the implemented platform and review Member B integration |
 | B: `MEMBER_B` | Task use cases, Telegram, AI features, worker/notifier orchestration | B2: admission/status/history using the in-memory unit of work |
 
 Use one branch per task (`feat/a2-postgres`, `feat/b2-submit-task`), one editor per

@@ -7,6 +7,11 @@ from ai_task_assistant.domain.tasks import Task, TaskKind
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--run-integration", action="store_true", help="Use local PostgreSQL/RabbitMQ")
+    parser.addoption(
+        "--run-fault-injection",
+        action="store_true",
+        help="Temporarily stop local Compose services; requires --run-integration",
+    )
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

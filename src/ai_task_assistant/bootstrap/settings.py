@@ -19,6 +19,7 @@ class PlatformSettings(BaseSettings):
         "postgresql+asyncpg://assistant:assistant@localhost:5432/assistant"
     )
     rabbitmq_url: SecretStr = SecretStr("amqp://assistant:assistant@localhost:5672/")
+    rabbitmq_management_url: SecretStr = SecretStr("http://127.0.0.1:15672")
     max_attempts: PositiveInt = 3
     model_timeout_seconds: PositiveInt = 60
     processing_lease_seconds: PositiveInt = 90
@@ -33,6 +34,8 @@ class PlatformSettings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_runtime_bounds(self) -> PlatformSettings:
+        if not self.rabbitmq_management_url.get_secret_value().startswith(("http://", "https://")):
+            raise ValueError("Use an http or https broker management URL")
         if self.publish_timeout_seconds >= self.outbox_lease_seconds:
             raise ValueError("Publication timeout must be shorter than its outbox lease")
         if self.model_timeout_seconds >= self.processing_lease_seconds:
