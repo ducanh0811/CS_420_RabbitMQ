@@ -1,0 +1,46 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant TG as Telegram
+    participant GW as Gateway
+    participant DB as PostgreSQL
+    participant DP as Dispatcher
+    participant MQ as RabbitMQ
+    participant WK as AI worker
+    participant AI as AI adapter
+    participant NT as Notifier
+    User->>TG: /summarize followed by text
+    TG->>GW: Update with update_id and chat identity
+    GW->>GW: Validate transport, command, owner and input limit
+    GW->>DB: Transaction: dedup update, task, accepted reply, outbox intents
+    DB-->>GW: Commit task_id
+    GW-->>TG: Webhook HTTP 200 or advance polling offset after commit
+    Note over GW,DB: Duplicate update finds the original outcome and creates no second task
+    DP->>DB: Lease due outbox records
+    DP->>MQ: Publish persistent job and accepted notification with mandatory routing
+    MQ-->>DP: Publisher confirms and no returned message
+    DP->>DB: Mark outbox records published
+    MQ->>NT: Accepted notification reference
+    NT->>DB: Claim notification and load saved text
+    NT->>TG: Send accepted reply with task ID
+    NT->>DB: Record returned Telegram message ID and delivery state
+    NT->>MQ: Acknowledge notification
+    MQ->>WK: Task reference and dispatch generation
+    WK->>DB: Claim pending task with lease token and attempt budget
+    WK->>AI: Run selected feature with saved model and prompt version
+    AI-->>WK: Generated text and available usage metadata
+    WK->>DB: Transaction: result, completed state, final reply, reply outbox
+    DB-->>WK: Commit with matching lease token
+    WK->>MQ: Acknowledge task delivery
+    DP->>DB: Claim final reply outbox record
+    DP->>MQ: Publish final notification reference
+    MQ-->>DP: Publisher confirm
+    DP->>DB: Mark record published
+    MQ->>NT: Final notification reference
+    NT->>DB: Claim reply after accepted reply is settled
+    NT->>TG: Deliver final reply or remaining chunks
+    TG-->>NT: Telegram message ID per chunk
+    NT->>DB: Save delivery outcome
+    NT->>MQ: Acknowledge notification
+    TG-->>User: Task result
+    Note over WK,NT: AI completion and Telegram delivery have separate states and retry budgets

@@ -1,0 +1,18 @@
+stateDiagram-v2
+    [*] --> Queued: admission transaction commits
+    Queued --> Processing: worker claims lease and starts attempt
+    Processing --> Completed: save result and notification intent
+    Processing --> RetryScheduled: transient error and budget remains
+    Processing --> Failed: permanent error or exhausted budget
+    Processing --> RetryScheduled: expired lease recovered and budget remains
+    RetryScheduled --> Processing: due retry delivery claims current generation
+    Completed --> [*]
+    Failed --> [*]
+    note right of Completed
+        Computation finished
+        Reply delivery can still be pending
+    end note
+    note right of RetryScheduled
+        A due outbox record schedules retry
+        No immediate requeue loop
+    end note

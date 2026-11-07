@@ -1,0 +1,49 @@
+flowchart TB
+    U["Telegram user"] <-->|Commands and replies| T["Telegram Bot API"]
+    subgraph APP["One Python codebase with four runtime roles"]
+        G["Gateway role<br/>Webhook OR long polling<br/>Normalize and authorize commands"]
+        A["Application use cases<br/>Submit task or read status and history"]
+        D["Dispatcher role<br/>Publish due outbox records<br/>Recover expired processing leases"]
+        W["Worker role<br/>Claim task and select feature handler"]
+        F["Feature registry<br/>Ask and summarize"]
+        N["Notifier role<br/>Claim reply and send chunks"]
+    end
+    subgraph DB["PostgreSQL persistent state"]
+        I[("Processed Telegram updates")]
+        J[("Tasks and attempts")]
+        O[("Transactional outbox<br/>available_at controls retry delay")]
+        R[("Notifications and delivery chunks")]
+    end
+    subgraph MQ["RabbitMQ"]
+        X["assistant.tasks<br/>topic exchange"]
+        Q[["ai.text.q<br/>ask.v1 and summarize.v1"]]
+        E["assistant.notifications<br/>direct exchange"]
+        EQ[["telegram.send.q"]]
+        FX["assistant.failed<br/>topic exchange"]
+        FQ[["assistant.failed.q<br/>manual inspection"]]
+    end
+    L["AI provider adapter<br/>Model API or deterministic fake"]
+    T -->|Incoming update| G
+    G --> A
+    A -->|One transaction| I
+    A -->|Task state| J
+    A -->|Job and reply intents| O
+    A -->|Reply records| R
+    O -->|Due records| D
+    D -->|Persistent publish and confirm| X
+    X --> Q
+    Q -->|Manual acknowledgement| W
+    W --> F --> L
+    W -->|Result or retry transaction| J
+    W -->|Notification or retry intent| O
+    W -->|Result reply record| R
+    D --> E --> EQ --> N
+    N -->|Read and update delivery state| R
+    N -->|Send or retry Telegram request| T
+    N -->|Scheduled delivery retry| O
+    D -->|Exhausted task failure event| FX
+    Q -.->|Reject malformed delivery through DLX| FX
+    EQ -.->|Reject malformed delivery through DLX| FX
+    FX --> FQ
+    D -.->|Recover expired task and send leases| J
+    D -.-> R

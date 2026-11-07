@@ -1,0 +1,14 @@
+flowchart LR
+    EP["entrypoints"] --> B["bootstrap<br/>composition root"]
+    B --> AP["application<br/>use cases and ports"]
+    B --> FT["features<br/>handlers and registry"]
+    B --> AD["adapters<br/>Telegram, RabbitMQ, DB, AI"]
+    EP --> AP
+    EP --> AD
+    AD --> AP
+    AD --> CT["contracts<br/>validated boundary schemas"]
+    AP --> DM["domain<br/>entities and state transitions"]
+    FT --> AP
+    FT --> DM
+    CT --> DM
+    Note["Arrows mean source imports target<br/>Domain has no infrastructure imports"]

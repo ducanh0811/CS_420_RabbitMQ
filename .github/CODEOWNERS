@@ -1,0 +1,29 @@
+# PLACEHOLDERS ONLY: replace MEMBER_A and MEMBER_B with GitHub usernames that
+# have write access, then remove the leading '# ' from the pattern lines.
+# Comments intentionally request no automatic reviews until names are known.
+# /pyproject.toml @MEMBER_A
+# /uv.lock @MEMBER_A
+# /Dockerfile @MEMBER_A
+# /compose.yaml @MEMBER_A
+# /.env.example @MEMBER_A
+# /.github/ @MEMBER_A @MEMBER_B
+# /src/ai_task_assistant/bootstrap/ @MEMBER_A
+# /src/ai_task_assistant/contracts/ @MEMBER_A @MEMBER_B
+# /src/ai_task_assistant/application/ports/ @MEMBER_A @MEMBER_B
+# /src/ai_task_assistant/application/outbox/ @MEMBER_A
+# /src/ai_task_assistant/adapters/outbound/postgres/ @MEMBER_A
+# /src/ai_task_assistant/adapters/outbound/rabbitmq/ @MEMBER_A
+# /migrations/ @MEMBER_A
+# /infra/ @MEMBER_A
+# /tests/integration/ @MEMBER_A
+# /src/ai_task_assistant/domain/ @MEMBER_B
+# /src/ai_task_assistant/application/tasks/ @MEMBER_B
+# /src/ai_task_assistant/application/notifications/ @MEMBER_B
+# /src/ai_task_assistant/application/policies/ @MEMBER_B
+# /src/ai_task_assistant/features/ @MEMBER_B
+# /src/ai_task_assistant/adapters/inbound/telegram/ @MEMBER_B
+# /src/ai_task_assistant/adapters/outbound/llm/ @MEMBER_B
+# /src/ai_task_assistant/adapters/outbound/telegram/ @MEMBER_B
+# /src/ai_task_assistant/entrypoints/ @MEMBER_B
+# /tests/fakes/ @MEMBER_B
+# /tests/e2e/ @MEMBER_B

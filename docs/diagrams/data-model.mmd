@@ -1,0 +1,71 @@
+erDiagram
+    PROCESSED_UPDATES ||--o| TASKS : creates
+    TASKS ||--o{ TASK_ATTEMPTS : records
+    TASKS o|--o{ NOTIFICATIONS : produces
+    NOTIFICATIONS ||--o{ NOTIFICATION_CHUNKS : splits_into
+    TASKS o|--o{ OUTBOX : schedules
+    NOTIFICATIONS o|--o{ OUTBOX : dispatches
+    PROCESSED_UPDATES {
+        bigint bot_id PK
+        bigint update_id PK
+        bigint user_id
+        bigint chat_id
+        uuid task_id FK
+        timestamp processed_at
+    }
+    TASKS {
+        uuid id PK
+        bigint user_id
+        bigint chat_id
+        text kind
+        text status
+        text input_text
+        text result_text
+        int dispatch_generation
+        int attempt_count
+        text lease_token
+        timestamp lease_until
+        text model_id
+        text prompt_version
+        timestamp created_at
+    }
+    TASK_ATTEMPTS {
+        uuid id PK
+        uuid task_id FK
+        int attempt_number
+        text lease_token
+        text outcome
+        text error_code
+        timestamp started_at
+        timestamp finished_at
+    }
+    NOTIFICATIONS {
+        uuid id PK
+        uuid task_id FK
+        bigint chat_id
+        text kind
+        int ordinal
+        text status
+        text lease_token
+        timestamp lease_until
+        int attempt_count
+    }
+    NOTIFICATION_CHUNKS {
+        uuid notification_id PK,FK
+        int chunk_index PK
+        text body
+        bigint telegram_message_id
+        text status
+    }
+    OUTBOX {
+        uuid id PK
+        uuid task_id FK
+        uuid notification_id FK
+        text event_type
+        int schema_version
+        jsonb payload
+        timestamp available_at
+        timestamp published_at
+        text lease_token
+        timestamp lease_until
+    }
