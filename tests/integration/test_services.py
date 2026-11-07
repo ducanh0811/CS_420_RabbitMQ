@@ -13,13 +13,13 @@ from ai_task_assistant.adapters.outbound.rabbitmq.topology import (
     TASK_QUEUE,
     declare_topology,
 )
-from ai_task_assistant.bootstrap.settings import Settings
+from ai_task_assistant.bootstrap.settings import PlatformSettings
 
 pytestmark = pytest.mark.integration
 
 
 async def test_postgres_connection():
-    engine = create_async_engine(Settings().database_url.get_secret_value())
+    engine = create_async_engine(PlatformSettings().database_url.get_secret_value())
     try:
         async with engine.connect() as connection:
             assert (await connection.execute(text("SELECT 1"))).scalar_one() == 1
@@ -29,7 +29,7 @@ async def test_postgres_connection():
 
 async def test_rabbitmq_topology_and_confirmed_round_trip():
     connection = await aio_pika.connect_robust(
-        Settings().rabbitmq_url.get_secret_value(), timeout=10
+        PlatformSettings().rabbitmq_url.get_secret_value(), timeout=10
     )
     async with connection:
         channel = await connection.channel(publisher_confirms=True, on_return_raises=True)
