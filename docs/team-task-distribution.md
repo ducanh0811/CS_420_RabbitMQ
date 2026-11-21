@@ -58,7 +58,15 @@ acknowledgement and duplicate handling. Offline snapshots establish caller behav
 only. An external response lost before its success is recorded can still repeat a
 provider call or Telegram reply.
 
-Build the agreed first-version features: /start, /help, /ask, /summarize, /status, /history, bounded retries, and failed-job inspection. Use Python, PostgreSQL, and RabbitMQ as proposed. Keep PDF, voice, document retrieval, conversation memory, and a web dashboard for later.
+Build the agreed first-version features: /start, /help, /ask, /summarize, /status, /history, bounded retries, and failed-job inspection. Use Python, PostgreSQL, and RabbitMQ as proposed. Keep PDF, voice, document retrieval, and conversation memory for later.
+
+On 21 November 2026 the project owner authorized the follow-up local admin frontend:
+all users' stored task conversations and a realtime PostgreSQL/RabbitMQ workflow
+view. Its additive read-only ports, SQL/HTTP readers, standalone runtime and static
+frontend are tracked in the [dashboard plan](superpowers/plans/2026-11-21-admin-dashboard.md)
+and [operations guide](dashboard-operations.md). Existing broker contracts, schema
+and bot delivery behavior remain unchanged. The project owner confirmed both tabs
+work locally. Automated visual checks and human peer review remain separate.
 
 | Person | Main responsibility | Owned effort points | Shared responsibility |
 |---|---|---:|---|

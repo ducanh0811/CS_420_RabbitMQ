@@ -172,6 +172,22 @@ factory reports readiness 503 without live dependencies. The existing Docker ima
 still starts that default factory; use the host bot commands above for the full
 local flow.
 
+## Local admin frontend
+
+Run the read-only dashboard alongside the bot:
+
+```powershell
+uv run python -m ai_task_assistant.entrypoints.dashboard --port 8080
+```
+
+Open <http://127.0.0.1:8080>. **History** lists all users/chats with search,
+filters and task details. **Workflow realtime** combines stored task/attempt/outbox
+events, process heartbeats and RabbitMQ queue metrics, streamed over SSE.
+It reads existing `.env` platform settings and needs migrated PostgreSQL plus the
+RabbitMQ Management API. It runs independently from bot polling and does not consume
+queue messages. See [dashboard operations](docs/dashboard-operations.md) for setup,
+data limits and verification.
+
 ## Two-member workflow
 
 | Member | Main editing area | First independent task |
