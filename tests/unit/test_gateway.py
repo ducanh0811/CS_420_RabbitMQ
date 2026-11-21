@@ -60,7 +60,6 @@ async def test_task_admission_normalizes_input_and_deduplicates(setup_gateway):
         "/summarize",
         "/status bad",
         "/history extra",
-        "plain text",
         "/unknown",
     ],
 )
@@ -75,6 +74,54 @@ async def test_explanations_commit_one_no_task_intent(setup_gateway, text):
     message, _ = next(iter(store.outbox.values()))
     assert notification.task_id is None and notification.ordinal == 0
     assert message.correlation_id == notification.id
+
+
+async def test_plain_chat_admits_one_ask_without_slash(setup_gateway):
+    store, gateway = setup_gateway
+    incoming = update("  Xin chào\r\nTôi tên Linh  ")
+    await gateway.handle(incoming)
+    await gateway.handle(incoming)
+    assert len(store.tasks) == 1
+    task = next(iter(store.tasks.values()))
+    assert task.kind.value == "ask" and task.input_text == "Xin chào\nTôi tên Linh"
+
+
+@pytest.mark.parametrize("mode", ["caption", "reply", "bare"])
+async def test_document_summary_admits_descriptor_not_network_work(setup_gateway, mode):
+    from ai_task_assistant.application.ports.documents import DocumentRequest
+
+    store, gateway = setup_gateway
+    incoming = update("/summarize" if mode == "reply" else "")
+    document = {"file_id": "telegram-file-id", "file_name": "notes.pdf", "file_size": 512}
+    if mode == "reply":
+        incoming["message"]["reply_to_message"] = {"document": document}
+    else:
+        incoming["message"].pop("text")
+        incoming["message"]["document"] = document
+        if mode == "caption":
+            incoming["message"]["caption"] = "/summarize@mybot"
+    await gateway.handle(incoming)
+    await gateway.handle(incoming)
+    assert len(store.tasks) == 1
+    task = next(iter(store.tasks.values()))
+    assert task.kind.value == "summarize" and task.prompt_version == "file-v1"
+    assert DocumentRequest.decode(task.input_text).filename == "notes.pdf"
+
+
+async def test_news_topic_admitted_and_oversized_file_is_explained(setup_gateway):
+    store, gateway = setup_gateway
+    await gateway.handle(update("/news trí tuệ nhân tạo"))
+    task = next(iter(store.tasks.values()))
+    assert task.kind.value == "news" and task.input_text == "trí tuệ nhân tạo"
+    incoming = update("", update_id=2)
+    incoming["message"]["document"] = {
+        "file_id": "id",
+        "file_name": "big.pdf",
+        "file_size": 6 * 1024 * 1024,
+    }
+    await gateway.handle(incoming)
+    assert len(store.tasks) == 1
+    assert "5 MiB" in list(store.notifications.values())[-1].text
 
 
 async def test_private_chat_and_other_bot_policy_durably_ignores(setup_gateway):

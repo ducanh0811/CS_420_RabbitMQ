@@ -28,7 +28,7 @@ class TaskRow(Base):
             "status IN ('queued','processing','retry_scheduled','completed','failed')",
             name="task_status",
         ),
-        CheckConstraint("kind IN ('ask','summarize')", name="task_kind"),
+        CheckConstraint("kind IN ('ask','summarize','news')", name="task_kind"),
         CheckConstraint("attempt_count >= 0 AND dispatch_generation >= 0", name="task_counters"),
         CheckConstraint("attempt_limit IS NULL OR attempt_limit > 0", name="task_budget"),
         CheckConstraint("length(trim(input_text)) > 0", name="task_input"),

@@ -1,9 +1,11 @@
 """Plain-text Bot API client with no implicit retries or webhook changes."""
 
 import math
+import re
 
 import httpx
 
+from ai_task_assistant.application.ports.documents import DocumentRejected
 from ai_task_assistant.domain.errors import PermanentProviderError, TransientProviderError
 
 
@@ -11,6 +13,38 @@ class TelegramClient:
     def __init__(self, client: httpx.AsyncClient, token: str) -> None:
         self._client = client
         self._base_url = f"https://api.telegram.org/bot{token}/"
+        self._file_url = f"https://api.telegram.org/file/bot{token}/"
+
+    async def download_file(self, file_id: str, *, max_bytes: int = 5 * 1024 * 1024) -> bytes:
+        if max_bytes <= 0:
+            raise ValueError("Download limit must be positive")
+        result = await self._call("getFile", {"file_id": file_id})
+        path = result.get("file_path") if isinstance(result, dict) else None
+        if (
+            not isinstance(path, str)
+            or not re.fullmatch(r"[A-Za-z0-9_./-]+", path)
+            or any(part in {"", ".", ".."} for part in path.split("/"))
+        ):
+            raise PermanentProviderError("Telegram returned an invalid file path")
+        size = result.get("file_size")
+        if type(size) is int and size > max_bytes:
+            raise DocumentRejected("This file is too large. The limit is 5 MiB.")
+        try:
+            async with self._client.stream(
+                "GET", self._file_url + path, follow_redirects=False
+            ) as response:
+                if response.status_code >= 500 or response.status_code in {408, 429}:
+                    raise TransientProviderError("Telegram file download temporarily unavailable")
+                if not 200 <= response.status_code < 300:
+                    raise PermanentProviderError("Telegram rejected the file download")
+                chunks = bytearray()
+                async for chunk in response.aiter_bytes():
+                    if len(chunks) + len(chunk) > max_bytes:
+                        raise DocumentRejected("This file is too large. The limit is 5 MiB.")
+                    chunks.extend(chunk)
+                return bytes(chunks)
+        except httpx.HTTPError:
+            raise TransientProviderError("Telegram file download transport failed") from None
 
     async def _call(
         self, method: str, payload: dict, *, request_timeout: float | None = None
@@ -73,6 +107,22 @@ class TelegramClient:
         if not isinstance(result, dict) or type(result.get("id")) is not int:
             raise PermanentProviderError("Telegram returned an invalid bot identity")
         return result
+
+    async def set_commands(self) -> None:
+        commands = [
+            ("start", "Bắt đầu trò chuyện"),
+            ("help", "Hướng dẫn sử dụng"),
+            ("summarize", "Tóm tắt file TXT, Markdown hoặc PDF"),
+            ("news", "Tóm tắt 5 bài BBC theo chủ đề"),
+            ("history", "Lịch sử tác vụ của bạn"),
+            ("status", "Trạng thái tác vụ theo UUID"),
+        ]
+        result = await self._call(
+            "setMyCommands",
+            {"commands": [{"command": name, "description": text} for name, text in commands]},
+        )
+        if result is not True:
+            raise PermanentProviderError("Telegram rejected command menu configuration")
 
     async def get_updates(self, *, offset: int | None, timeout: int = 25) -> list[dict]:  # noqa: ASYNC109
         # timeout is the Telegram API long-poll parameter, not a coroutine deadline.

@@ -102,7 +102,8 @@ Open a private chat with the bot matching your token and send:
 ```text
 /start
 /help
-/ask Explain what RabbitMQ does in two sentences.
+Explain what RabbitMQ does in two sentences.
+/news trí tuệ nhân tạo
 /summarize RabbitMQ transports messages between services. PostgreSQL stores durable task state. The dispatcher publishes committed outbox references.
 /history
 /status <task UUID from the accepted reply or history>
@@ -115,7 +116,10 @@ and each delivery ordinal separately. `/history` lists the caller's latest ten
 tasks; both user and chat must match. Commands addressed as `/ask@hpt420Bot` are
 accepted only when the suffix matches the configured bot's actual username.
 Group messages, bot senders, and commands for another bot are ignored and recorded
-as processed; unsupported private-chat input receives usage guidance.
+as processed. Ordinary private-chat text is chat input. Attach TXT/MD/PDF with
+caption `/summarize` or reply `/summarize` to a document. See
+[chat/files/news operations](conversation-files-news.md) for memory, file limits,
+five-article source handling and the required migration/restart sequence.
 
 ## Bounds, retries, and restart behavior
 

@@ -19,6 +19,6 @@ async def test_fake_feature_can_deliver_generated_text(kind):
     output = await build_demo_registry(model).get(kind).handle("input", config=ExecutionConfig())
     for chunk in split_text(output.text):
         await sender.send_text(chat_id=202, text=chunk)
-    assert len(model.calls) == 1
+    assert len(model.calls) == (5 if kind == TaskKind.NEWS else 1)
     assert "".join(item.text for item in sender.sent) == output.text
     assert all(item.chat_id == 202 for item in sender.sent)

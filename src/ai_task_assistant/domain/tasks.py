@@ -13,6 +13,7 @@ from ai_task_assistant.domain.errors import InvalidTransition, StaleLease
 class TaskKind(StrEnum):
     ASK = "ask"
     SUMMARIZE = "summarize"
+    NEWS = "news"
 
 
 class TaskStatus(StrEnum):

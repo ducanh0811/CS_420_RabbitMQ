@@ -4,10 +4,15 @@ Python foundation for a two-member Telegram AI task assistant using PostgreSQL a
 RabbitMQ. Python 3.12 and the committed `uv.lock` give both developers the same
 dependencies on Windows and Linux.
 
-The bot accepts `/ask` and `/summarize`, reports task and delivery status
+The bot accepts ordinary chat with persisted conversation memory, attached
+TXT/MD/PDF summaries through `/summarize`, and five sourced BBC article summaries
+through `/news <topic>`. `/ask` remains compatible. It reports task and delivery status
 with `/status`, and lists recent tasks with `/history`. `/start` and `/help` explain
 usage. Telegram intake, AI execution, and independent reply delivery run locally
 as one process or separate roles. The original in-process fake demo remains available.
+
+See [chat, files and BBC news](docs/conversation-files-news.md) for examples,
+memory/document limits and the migration/restart sequence.
 
 ## Agent starting point
 

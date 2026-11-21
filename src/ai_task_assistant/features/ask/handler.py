@@ -14,5 +14,9 @@ class AskHandler:
         if not text.strip():
             raise ValueError("Question must contain text")
         return await self._model.generate(
-            prompt=f"Answer this standalone question clearly.\n\nQuestion:\n{text}", config=config
+            prompt=(
+                "Answer the current user message clearly in the user's language. "
+                "Use the provided conversation history when relevant.\n\nQuestion:\n" + text
+            ),
+            config=config,
         )

@@ -115,7 +115,7 @@ def create_app(*, reader=None, metrics=None, monitor=None, runtime=None) -> Fast
         q: Annotated[str, Query(max_length=200)] = "",
         status: Literal["queued", "processing", "retry_scheduled", "completed", "failed"]
         | None = None,
-        kind: Literal["ask", "summarize"] | None = None,
+        kind: Literal["ask", "summarize", "news"] | None = None,
         limit: Limit = 50,
         offset: Offset = 0,
     ):

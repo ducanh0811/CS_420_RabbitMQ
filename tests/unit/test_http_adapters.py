@@ -12,6 +12,24 @@ from ai_task_assistant.application.ports.ai import ExecutionConfig
 from ai_task_assistant.domain.errors import PermanentProviderError, TransientProviderError
 
 
+async def test_telegram_menu_advertises_file_summary_and_news():
+    def respond(request):
+        assert request.url.path.endswith("/setMyCommands")
+        commands = json.loads(request.content)["commands"]
+        assert {row["command"] for row in commands} == {
+            "start",
+            "help",
+            "summarize",
+            "news",
+            "history",
+            "status",
+        }
+        return httpx.Response(200, json={"ok": True, "result": True})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+        await TelegramClient(http, "offline-token").set_commands()
+
+
 async def test_gemini_sends_saved_limits_and_extracts_text_and_usage():
     def respond(request):
         assert request.url.path == "/v1beta/models/gemini-test:generateContent"

@@ -56,6 +56,7 @@ class SubmitTask:
         chat_id: int,
         kind: TaskKind,
         input_text: str,
+        prompt_version: str | None = None,
     ) -> AdmissionResult:
         """Return only after admission commits, or an existing reservation is found.
 
@@ -64,6 +65,10 @@ class SubmitTask:
         """
         if not input_text.strip() or len(input_text) > self.max_input_chars:
             raise ValueError("Task input must contain text within the configured input limit")
+        if prompt_version is not None and (
+            prompt_version != "file-v1" or kind != TaskKind.SUMMARIZE
+        ):
+            raise ValueError("Only document summaries use the file prompt override")
         now = self.clock()
         task = Task(
             id=uuid4(),
@@ -73,7 +78,7 @@ class SubmitTask:
             input_text=input_text,
             created_at=now,
             model_id=self.model_id,
-            prompt_version=self.prompt_version,
+            prompt_version=prompt_version or self.prompt_version,
         )
         async with self.uow_factory() as uow:
             reserved = await uow.updates.reserve(

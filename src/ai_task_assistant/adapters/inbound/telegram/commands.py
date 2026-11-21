@@ -12,7 +12,7 @@ class Command:
 def parse_command(text: str, *, bot_username: str) -> Command | None:
     text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text.startswith("/"):
-        return Command("unknown", "")
+        return Command("ask", text) if text else Command("unknown", "")
     parts = text.split(maxsplit=1)
     target = parts[0][1:].split("@", maxsplit=1)
     if len(target) == 2 and target[1].casefold() != bot_username.lstrip("@").casefold():

@@ -31,6 +31,7 @@ def _task(row):
         "kind": row.kind,
         "status": row.status,
         "input_text": row.input_text,
+        "prompt_version": row.prompt_version,
         "result_text": row.result_text,
         "error_code": row.error_code,
         "created_at": row.created_at,
@@ -118,7 +119,7 @@ class PostgresDashboardReader:
                 raise ValueError("unknown task status")
             predicates.append(TaskRow.status == status)
         if kind is not None:
-            if kind not in ("ask", "summarize"):
+            if kind not in ("ask", "summarize", "news"):
                 raise ValueError("unknown task kind")
             predicates.append(TaskRow.kind == kind)
         if q:

@@ -10,6 +10,7 @@ from ai_task_assistant.application.policies.retry import RetryPolicy
 from ai_task_assistant.application.ports.ai import ExecutionConfig, FeatureHandler
 from ai_task_assistant.application.ports.delivery import DeliveryDecision
 from ai_task_assistant.application.ports.platform import UnitOfWorkFactory
+from ai_task_assistant.application.tasks.conversation import conversation_prompt
 from ai_task_assistant.application.tasks.submit import utcnow
 from ai_task_assistant.contracts.messages import (
     BrokerMessage,
@@ -91,6 +92,12 @@ class ExecuteTask:
             )
             if claimed is None:
                 return DeliveryDecision.RETRY_LATER
+            text = claimed.input_text
+            if claimed.kind == TaskKind.ASK:
+                history = await uow.tasks.history(
+                    user_id=claimed.user_id, chat_id=claimed.chat_id, limit=100
+                )
+                text = conversation_prompt(claimed, history)
             await uow.commit()
         lease_remaining = (claimed.lease_until - self.clock()).total_seconds() - min(
             1, self.lease * 0.05
@@ -105,7 +112,7 @@ class ExecuteTask:
                 raise PermanentProviderError("task_lifetime_exceeded")
             async with asyncio.timeout(min(self.timeout, remaining, lease_remaining)):
                 generated = await self.resolve(claimed.kind).handle(
-                    claimed.input_text,
+                    text,
                     config=ExecutionConfig(
                         model_id=claimed.model_id,
                         prompt_version=claimed.prompt_version,

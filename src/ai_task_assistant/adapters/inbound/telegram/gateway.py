@@ -2,9 +2,11 @@
 
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from uuid import UUID, uuid4
 
 from ai_task_assistant.adapters.inbound.telegram.commands import parse_command
+from ai_task_assistant.application.ports.documents import DocumentRejected, DocumentRequest
 from ai_task_assistant.application.ports.platform import UnitOfWorkFactory
 from ai_task_assistant.application.tasks.queries import GetTaskStatus, ListTaskHistory
 from ai_task_assistant.application.tasks.submit import AdmissionLimited, SubmitTask, utcnow
@@ -13,7 +15,10 @@ from ai_task_assistant.domain.notifications import Notification
 from ai_task_assistant.domain.tasks import TaskKind
 
 HELP = (
-    "Send /ask <question> or /summarize <text>. "
+    "Nhắn trực tiếp để trò chuyện; bot nhớ các lượt gần đây trong cùng hội thoại. "
+    "Gửi TXT/MD/PDF kèm caption /summarize hoặc reply /summarize vào file. "
+    "Dùng /news <chủ đề> để tóm tắt 5 bài BBC News có nguồn. "
+    "/ask <question> và /summarize <text> vẫn dùng được. "
     "Use /status <task UUID> to see computation and delivery status, "
     "/history for your latest ten tasks, and /help for these instructions. "
     "Commands are available in private chats."
@@ -76,14 +81,35 @@ class TelegramGateway:
             ):
                 chat_id = chat["id"]
                 user_id = sender["id"]
-                text = message.get("text")
+                text = message.get("text", message.get("caption", ""))
                 if isinstance(text, str):
                     command = parse_command(text, bot_username=self.bot_username)
                     if command is not None:
-                        if command.name in ("ask", "summarize"):
-                            if not command.argument:
-                                reply = f"Usage: /{command.name} <text>."
-                            elif len(command.argument) > self.max_input_chars:
+                        document = message.get("document")
+                        replied = message.get("reply_to_message")
+                        if command.name == "summarize" and isinstance(replied, dict):
+                            document = document or replied.get("document")
+                        file_version = None
+                        argument = command.argument
+                        name = command.name
+                        if document is not None and (name == "summarize" or not text.strip()):
+                            try:
+                                argument = self._document(document).encode()
+                            except DocumentRejected as error:
+                                await self._reserve_reply(
+                                    update_id, chat_id=chat_id, text=str(error)
+                                )
+                                return
+                            name, file_version = "summarize", "file-v1"
+                        if name in ("ask", "summarize", "news"):
+                            if not argument:
+                                reply = (
+                                    "Attach TXT/MD/PDF with /summarize in the caption, "
+                                    "or reply /summarize to a file."
+                                    if name == "summarize"
+                                    else f"Usage: /{name} <text>."
+                                )
+                            elif len(argument) > self.max_input_chars:
                                 reply = f"Input must be at most {self.max_input_chars} characters."
                             else:
                                 try:
@@ -92,8 +118,9 @@ class TelegramGateway:
                                         update_id=update_id,
                                         user_id=user_id,
                                         chat_id=chat_id,
-                                        kind=TaskKind(command.name),
-                                        input_text=command.argument,
+                                        kind=TaskKind(name),
+                                        input_text=argument,
+                                        prompt_version=file_version,
                                     )
                                 except AdmissionLimited:
                                     reply = "Please wait before submitting another task."
@@ -106,6 +133,23 @@ class TelegramGateway:
                 else:
                     reply = "Please send a text command. " + HELP
         await self._reserve_reply(update_id, chat_id=chat_id, text=reply)
+
+    @staticmethod
+    def _document(document: object) -> DocumentRequest:
+        if not isinstance(document, dict):
+            raise DocumentRejected("Please attach a TXT, MD or PDF file.")
+        filename = document.get("file_name")
+        if not isinstance(filename, str) or Path(filename).suffix.lower() not in {
+            ".txt",
+            ".md",
+            ".markdown",
+            ".pdf",
+        }:
+            raise DocumentRejected("Supported files: TXT, Markdown and textual PDF.")
+        size = document.get("file_size")
+        if size is not None and (type(size) is not int or not 0 < size <= 5 * 1024 * 1024):
+            raise DocumentRejected("Document must be nonempty and at most 5 MiB.")
+        return DocumentRequest(file_id=document.get("file_id"), filename=filename)
 
     async def _reply(self, name: str, argument: str, *, user_id: int, chat_id: int) -> str:
         if name in ("help", "start") and not argument:

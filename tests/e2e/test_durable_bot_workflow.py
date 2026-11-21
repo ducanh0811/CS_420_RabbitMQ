@@ -1,9 +1,14 @@
 """Actual gateway/workflows over isolated PostgreSQL and RabbitMQ, fake providers."""
 
+from dataclasses import replace
+from datetime import timedelta
+from uuid import uuid4
+
 import pytest
 from sqlalchemy import func, select
 
 from ai_task_assistant.adapters.outbound.llm.fake import FakeLanguageModel
+from ai_task_assistant.adapters.outbound.news.fake import FakeNewsSource
 from ai_task_assistant.adapters.outbound.postgres.models import (
     ChunkRow,
     NotificationRow,
@@ -26,14 +31,25 @@ from tests.integration.platform_fixtures import broker, database
 pytestmark = [pytest.mark.integration, pytest.mark.e2e]
 
 
-@pytest.mark.parametrize("command", ["ask", "summarize"])
-async def test_real_bot_workflows_commit_results_and_chunks_before_ack(command, monkeypatch):
-    model = FakeLanguageModel("Persisted deterministic answer. " * 260)
+@pytest.mark.parametrize("command", ["ask", "chat", "summarize", "file", "news"])
+async def test_real_bot_workflows_commit_results_and_chunks_before_ack(command, monkeypatch, task):
+    model = FakeLanguageModel(
+        "Persisted deterministic answer. " * (80 if command == "news" else 260)
+    )
     monkeypatch.setattr(bot, "FakeLanguageModel", lambda: model)
+    monkeypatch.setattr(bot, "BbcNewsSource", lambda _: FakeNewsSource())
+
+    class Documents:
+        async def read(self, *, file_id, filename):
+            assert file_id == "file-id" and filename == "notes.pdf"
+            return "Persisted document source text."
+
+    monkeypatch.setattr(bot, "TelegramDocumentSource", lambda _: Documents())
     settings = Settings(
         _env_file=None,
         ai_provider="fake",
         ai_model="fake-v1",
+        telegram_bot_token="offline-test-token",
         telegram_global_interval_seconds=0.001,
         telegram_chat_interval_seconds=0.001,
     )
@@ -47,6 +63,25 @@ async def test_real_bot_workflows_commit_results_and_chunks_before_ack(command, 
         worker = bot.build_worker(settings, factory, http=None)
         notifier = bot.build_notifier(settings, factory, sender, bot_id=91)
         dispatcher = Dispatcher(factory, rabbit.publisher)
+        if command == "chat":
+            previous = replace(
+                task,
+                id=uuid4(),
+                status=TaskStatus.COMPLETED,
+                input_text="memory_name_Linh",
+                result_text="Hello Linh",
+            )
+            foreign = replace(previous, id=uuid4(), user_id=999, input_text="foreign_secret")
+            future = replace(
+                previous,
+                id=uuid4(),
+                created_at=bot.utcnow() + timedelta(days=1),
+                input_text="future_secret",
+            )
+            async with factory() as uow:
+                for row in (previous, foreign, future):
+                    await uow.tasks.add(row)
+                await uow.commit()
         update = {
             "update_id": 51,
             "message": {
@@ -55,12 +90,22 @@ async def test_real_bot_workflows_commit_results_and_chunks_before_ack(command, 
                 "text": f"/{command}@workflowbot Explain durable queues.",
             },
         }
+        if command == "chat":
+            update["message"]["text"] = "Explain durable queues."
+        elif command == "file":
+            update["message"].pop("text")
+            update["message"]["caption"] = "/summarize"
+            update["message"]["document"] = {
+                "file_id": "file-id",
+                "file_name": "notes.pdf",
+                "file_size": 100,
+            }
         await gateway.handle(update)
         await gateway.handle(update)
         async with factory() as uow:
             tasks = await uow.tasks.history(user_id=101, chat_id=202)
-            assert len(tasks) == 1
-            task_id = tasks[0].id
+            assert len(tasks) == (3 if command == "chat" else 1)
+            task_id = await uow.updates.find(bot_id=91, update_id=51)
             assert len(await uow.notifications.for_task(task_id)) == 1
             assert await uow.outbox.pending_count() == 2
         assert (await dispatcher.dispatch_once()).published == 2
@@ -96,15 +141,23 @@ async def test_real_bot_workflows_commit_results_and_chunks_before_ack(command, 
         await deliver_reply()  # Accepted reply commits independently of computation.
         delivery = await task_queue.get(timeout=5)
         original_task_message = parse_message(delivery.body)
+        saved_result = None
 
         async def check_result_before_ack(message):
+            nonlocal saved_result
             decision = await worker(message)
             assert decision is DeliveryDecision.COMMITTED
             assert not delivery.processed
             async with factory() as uow:
                 saved = await uow.tasks.get(task_id)
                 assert saved.status is TaskStatus.COMPLETED
-                assert saved.result_text == model.response
+                assert model.response in saved.result_text
+                if command == "news":
+                    assert all(
+                        f"https://example.invalid/bbc-demo/{i}" in saved.result_text
+                        for i in range(1, 6)
+                    )
+                saved_result = saved.result_text
                 replies = await uow.notifications.for_task(task_id)
                 assert [n.status for n in replies] == [
                     NotificationStatus.DELIVERED,
@@ -117,9 +170,14 @@ async def test_real_bot_workflows_commit_results_and_chunks_before_ack(command, 
         assert delivery.processed
         assert (await dispatcher.dispatch_once()).published == 1
         await deliver_reply()
-        assert len(model.calls) == 1
+        expected_calls = 5 if command == "news" else 1
+        assert len(model.calls) == expected_calls
+        if command == "chat":
+            assert "memory_name_Linh" in model.calls[0].prompt
+            assert "foreign_secret" not in model.calls[0].prompt
+            assert "future_secret" not in model.calls[0].prompt
         assert "accepted" in sender.sent[0].text
-        assert "".join(m.text for m in sender.sent[1:]) == f"Task {task_id}\n\n{model.response}"
+        assert "".join(m.text for m in sender.sent[1:]) == f"Task {task_id}\n\n{saved_result}"
 
         # A duplicate broker delivery passes the production consumer and committed
         # terminal-state path without another provider call or final reply intent.
@@ -128,7 +186,7 @@ async def test_real_bot_workflows_commit_results_and_chunks_before_ack(command, 
         await task_consumer.handle(duplicate, worker)
         assert duplicate.processed
         await gateway.handle(update)
-        assert len(model.calls) == 1
+        assert len(model.calls) == expected_calls
         async with factory() as uow:
             assert (await uow.tasks.get(task_id)).attempt_count == 1
             assert len(await uow.tasks.attempts(task_id)) == 1
@@ -141,7 +199,7 @@ async def test_real_bot_workflows_commit_results_and_chunks_before_ack(command, 
                 await session.scalar(select(func.count()).select_from(row))
                 for row in (TaskRow, UpdateRow, NotificationRow, OutboxRow, ChunkRow)
             ]
-            assert counts == [1, 1, 2, 3, len(sender.sent)]
+            assert counts == [4 if command == "chat" else 1, 1, 2, 3, len(sender.sent)]
         assert await task_queue.get(fail=False) is None
         assert await reply_queue.get(fail=False) is None
         await channel.close()

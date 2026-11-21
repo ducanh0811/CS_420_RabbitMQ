@@ -36,6 +36,13 @@ def test_summarize_route(message):
     )
 
 
+def test_news_adds_route_without_changing_v1_envelope(message):
+    body = message.model_dump(mode="json") | {"task_kind": "news"}
+    parsed = parse_message(json.dumps(body))
+    assert parsed.task_kind == TaskKind.NEWS
+    assert parsed.routing_key == "task.news.v1" and parsed.schema_version == 1
+
+
 def test_notification_round_trip(task, now):
     message = NotificationMessage(
         message_id=uuid4(), correlation_id=task.id, created_at=now, notification_id=uuid4()

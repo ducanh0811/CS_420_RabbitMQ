@@ -10,11 +10,13 @@ import httpx
 
 from ai_task_assistant.adapters.inbound.telegram.gateway import TelegramGateway
 from ai_task_assistant.adapters.inbound.telegram.polling import TelegramPolling
+from ai_task_assistant.adapters.outbound.documents.telegram import TelegramDocumentSource
 from ai_task_assistant.adapters.outbound.llm.fake import FakeLanguageModel
 from ai_task_assistant.adapters.outbound.llm.http import (
     GeminiLanguageModel,
     OpenAICompatibleLanguageModel,
 )
+from ai_task_assistant.adapters.outbound.news.bbc import BbcNewsSource
 from ai_task_assistant.adapters.outbound.rabbitmq.connection import RabbitBroker
 from ai_task_assistant.adapters.outbound.rabbitmq.consumer import RabbitConsumer
 from ai_task_assistant.adapters.outbound.telegram.chunking import split_text
@@ -27,6 +29,7 @@ from ai_task_assistant.bootstrap.platform import build_database, shutdown_event
 from ai_task_assistant.bootstrap.settings import Settings
 from ai_task_assistant.contracts.messages import NotificationMessage, TaskMessage
 from ai_task_assistant.features.ask.handler import AskHandler
+from ai_task_assistant.features.news.handler import NewsHandler
 from ai_task_assistant.features.registry import FeatureRegistry
 from ai_task_assistant.features.summarize.handler import SummarizeHandler
 
@@ -50,7 +53,13 @@ def build_worker(settings, uow_factory, http) -> ExecuteTask:
         )
     registry = FeatureRegistry()
     registry.register(AskHandler(model))
-    registry.register(SummarizeHandler(model))
+    documents = (
+        TelegramDocumentSource(TelegramClient(http, settings.telegram_bot_token.get_secret_value()))
+        if settings.telegram_bot_token.get_secret_value()
+        else None
+    )
+    registry.register(SummarizeHandler(model, documents=documents))
+    registry.register(NewsHandler(model, BbcNewsSource(http)))
     return ExecuteTask(
         uow_factory,
         registry.get,
@@ -154,6 +163,7 @@ async def gateway_runtime(settings: Settings | None = None):
         async with httpx.AsyncClient(timeout=settings.telegram_timeout_seconds) as http:
             telegram = TelegramClient(http, settings.telegram_bot_token.get_secret_value())
             identity = await telegram.get_me()
+            await telegram.set_commands()
             resources = GatewayRuntime(
                 build_gateway(settings, database.uow, identity), settings, database, telegram
             )

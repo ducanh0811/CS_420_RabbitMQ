@@ -74,7 +74,7 @@ async def declare_topology(channel: AbstractChannel, *, topology: Topology | Non
     # Retain the original v1 queue arguments; changing them needs a broker migration.
     dlx = {"x-dead-letter-exchange": topology.failed_exchange}
     task_queue = await channel.declare_queue(topology.task_queue, durable=True, arguments=dlx)
-    for key in ("task.ask.v1", "task.summarize.v1"):
+    for key in ("task.ask.v1", "task.summarize.v1", "task.news.v1"):
         await task_queue.bind(tasks, routing_key=key)
     notification_queue = await channel.declare_queue(
         topology.notification_queue, durable=True, arguments=dlx

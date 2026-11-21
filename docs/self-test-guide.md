@@ -1,5 +1,11 @@
 # Self-test guide
 
+For ordinary chat with memory, attached file summaries and five-article BBC news,
+follow [the feature examples and limits](conversation-files-news.md). After the
+automated checks, test in a private Telegram chat: introduce your name, ask a
+follow-up, upload a small TXT/PDF with `/summarize` caption, then `/news technology`.
+Check the stored result and separate notification delivery in the dashboard.
+
 This guide checks PostgreSQL storage, RabbitMQ transport, transactional outbox, dispatcher, lease recovery, and connected bot workflow tests. The bot runtime is implemented; see [bot operations](member-b-operations.md) for Telegram startup and commands. Real polling/Gemini `/ask` replies were verified on 21 November 2026 with saved results and delivered chunk IDs.
 
 Run the commands in **PowerShell**, from the project folder. You need Python 3.12, uv, Docker Desktop, and your existing .env file. The platform and fake-provider workflow checks below do not call paid AI or send Telegram messages. Starting the bot runtime in the operations guide does use Telegram.

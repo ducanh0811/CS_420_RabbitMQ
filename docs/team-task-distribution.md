@@ -58,7 +58,12 @@ acknowledgement and duplicate handling. Offline snapshots establish caller behav
 only. An external response lost before its success is recorded can still repeat a
 provider call or Telegram reply.
 
-Build the agreed first-version features: /start, /help, /ask, /summarize, /status, /history, bounded retries, and failed-job inspection. Use Python, PostgreSQL, and RabbitMQ as proposed. Keep PDF, voice, document retrieval, and conversation memory for later.
+The approved follow-up adds ordinary chat with bounded persisted memory, attached
+TXT/MD/textual-PDF summaries and `/news <topic>` for five sourced BBC articles.
+See the [approved design](superpowers/specs/2026-11-21-conversation-files-news-design.md)
+and [operations](conversation-files-news.md). NEWS is additive to the v1 message
+contract and requires the new task-kind migration and updated workers. Voice,
+OCR and document retrieval remain deferred.
 
 On 21 November 2026 the project owner authorized the follow-up local admin frontend:
 all users' stored task conversations and a realtime PostgreSQL/RabbitMQ workflow

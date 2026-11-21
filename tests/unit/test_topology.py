@@ -17,6 +17,7 @@ async def test_topology_routes_both_features_and_dead_letters():
     assert {call.kwargs["routing_key"] for call in queues[TASK_QUEUE].bind.await_args_list} == {
         "task.ask.v1",
         "task.summarize.v1",
+        "task.news.v1",
     }
     assert queues[NOTIFICATION_QUEUE].bind.await_args.kwargs["routing_key"] == "telegram.send.v1"
     assert queues[FAILED_QUEUE].bind.await_args.kwargs["routing_key"] == "#"
