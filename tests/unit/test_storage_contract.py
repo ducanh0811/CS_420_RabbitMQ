@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import pytest
 
+from ai_task_assistant.application.ports.platform import DuplicateUpdate
 from ai_task_assistant.contracts.messages import TaskMessage
 from ai_task_assistant.domain.errors import StaleLease
 from tests.fakes.storage import MemoryStore, MemoryUnitOfWork
@@ -53,8 +54,9 @@ async def test_update_deduplication_key_includes_bot(task):
         await uow.updates.add(bot_id=1, update_id=2, task_id=task.id)
         assert await uow.updates.find(bot_id=1, update_id=2) == task.id
         assert await uow.updates.find(bot_id=2, update_id=2) is None
-        with pytest.raises(ValueError, match="Duplicate"):
+        with pytest.raises(DuplicateUpdate) as duplicate:
             await uow.updates.add(bot_id=1, update_id=2, task_id=uuid4())
+        assert duplicate.value.task_id == task.id
 
 
 async def test_owned_lookup_and_history_filter_both_identifiers(task):

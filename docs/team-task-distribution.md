@@ -29,6 +29,21 @@ Read [operations](member-a-operations.md) and [additive platform interfaces](mem
 
 ## Scope and workload
 
+### Member B implementation progress
+
+The domain and ports for B1 are available. The admission/query portion of B2 now
+includes `SubmitTask`, `GetTaskStatus`, and `ListTaskHistory`. Admission uses the
+existing atomic update-reservation seam and writes the task, accepted reply, and
+both outbox intents in one explicit transaction. Status exposes separate task and
+notification states; reads are scoped by user and chat, and history is limited to
+the latest ten tasks.
+
+Offline application tests cover duplicate and no-task updates, rollback on failed
+writes/commit, ownership, and delivery-state visibility. These are caller tests
+with in-memory snapshots, not new proof of PostgreSQL concurrency or recovery.
+B2 execution and B3-B8 runtime integration remain unfinished; peer review and the
+shared real-service acceptance milestones are still required.
+
 Build the agreed first-version features: /start, /help, /ask, /summarize, /status, /history, bounded retries, and failed-job inspection. Use Python, PostgreSQL, and RabbitMQ as proposed. Keep PDF, voice, document retrieval, conversation memory, and a web dashboard for later.
 
 | Person | Main responsibility | Owned effort points | Shared responsibility |

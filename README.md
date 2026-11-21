@@ -59,7 +59,12 @@ Member A's platform now includes:
 - Dispatcher process, payload-free health/status and failed-message inspection, and an optional Docker Compose platform profile.
 - Offline checks plus real PostgreSQL/RabbitMQ persistence, concurrency, and failure tests.
 
-The shared fake features and health-only HTTP skeleton remain available. Member B still needs to implement durable Telegram admission, command use cases, real AI/Telegram adapters, worker/notifier orchestration, and the complete user-facing flow. A test callback or fake feature demonstration is not the production bot.
+The shared fake features and health-only HTTP skeleton remain available. Member B's
+admission and owned status/history application use cases now call the existing
+platform interfaces and have offline caller tests. Telegram intake, execution,
+real AI/Telegram adapters, worker/notifier orchestration, and the complete
+user-facing flow remain unfinished. A test callback or fake feature demonstration
+is not the production bot.
 
 Follow the [step-by-step self-test guide](docs/self-test-guide.md) to start the platform and verify it yourself.
 
@@ -75,7 +80,7 @@ Paths below are relative to `src/ai_task_assistant/`, except the test paths.
 | `contracts/messages.py` | Pydantic v1 broker envelopes, routing keys, and message parser; shared review |
 | `application/ports/` | Async storage/UoW, AI, publisher, and sender interfaces; shared review |
 | application/policies/ | Pure provider retry decisions; Member B owns normal provider retry orchestration |
-| application/tasks/ and application/notifications/ | Member B use cases remain to be implemented |
+| application/tasks/ and application/notifications/ | Submit and owned status/history callers; execution and notification orchestration remain unfinished |
 | application/outbox/ | Dispatcher and expired task/send recovery |
 | features/ | Existing ask/summarize handlers receive the AI port |
 | adapters/outbound/postgres/ | Models, repositories, unit of work, operational controls |
@@ -155,7 +160,7 @@ webhook is active yet. `docker build -t cs420-assistant .` builds this same skel
 | Member | Main editing area | First independent task |
 |---|---|---|
 | A: `MEMBER_A` | PostgreSQL, RabbitMQ, outbox, migrations, infrastructure, dependencies | Maintain the implemented platform and review Member B integration |
-| B: `MEMBER_B` | Task use cases, Telegram, AI features, worker/notifier orchestration | B2: admission/status/history using the in-memory unit of work |
+| B: `MEMBER_B` | Task use cases, Telegram, AI features, worker/notifier orchestration | B2 execution/B4: connect handlers and commit results before acknowledgement |
 
 Use one branch per task (`feat/a2-postgres`, `feat/b2-submit-task`), one editor per
 shared file per PR, and peer review before merging. Update from `main` before

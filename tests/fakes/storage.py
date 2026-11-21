@@ -8,6 +8,7 @@ from datetime import datetime
 from types import TracebackType
 from uuid import UUID
 
+from ai_task_assistant.application.ports.platform import DuplicateUpdate
 from ai_task_assistant.contracts.messages import BrokerMessage
 from ai_task_assistant.domain.errors import InvalidTransition, StaleLease
 from ai_task_assistant.domain.notifications import Notification
@@ -17,7 +18,7 @@ from ai_task_assistant.domain.tasks import Task
 @dataclass
 class MemoryStore:
     tasks: dict[UUID, Task] = field(default_factory=dict)
-    updates: dict[tuple[int, int], UUID] = field(default_factory=dict)
+    updates: dict[tuple[int, int], UUID | None] = field(default_factory=dict)
     notifications: dict[UUID, Notification] = field(default_factory=dict)
     outbox: dict[UUID, tuple[BrokerMessage, datetime]] = field(default_factory=dict)
 
@@ -82,11 +83,19 @@ class MemoryUpdates:
     async def find(self, *, bot_id: int, update_id: int) -> UUID | None:
         return self.store.updates.get((bot_id, update_id))
 
-    async def add(self, *, bot_id: int, update_id: int, task_id: UUID) -> None:
+    async def contains(self, *, bot_id: int, update_id: int) -> bool:
+        return (bot_id, update_id) in self.store.updates
+
+    async def reserve(self, *, bot_id: int, update_id: int, task_id: UUID | None = None) -> bool:
         key = (bot_id, update_id)
         if key in self.store.updates:
-            raise ValueError("Duplicate Telegram update")
+            return False
         self.store.updates[key] = task_id
+        return True
+
+    async def add(self, *, bot_id: int, update_id: int, task_id: UUID | None) -> None:
+        if not await self.reserve(bot_id=bot_id, update_id=update_id, task_id=task_id):
+            raise DuplicateUpdate(await self.find(bot_id=bot_id, update_id=update_id))
 
 
 class MemoryOutbox:

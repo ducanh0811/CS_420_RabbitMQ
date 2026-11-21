@@ -52,7 +52,12 @@ uv run ruff format --check .
 uv run pytest -m "not integration"
 ~~~
 
-All three commands should exit successfully. The last verified baseline was **109 passed**. These tests cover domain rules, message validation, configuration, feature behavior with fake AI, and module boundaries. They also work without Docker.
+All three commands should exit successfully. The last verified offline result was
+**130 passed**, including Member B admission/query caller tests. These tests cover
+domain rules, message validation, configuration, fake AI features, admission
+rollback/deduplication, owned status/history, and module boundaries. They also work
+without Docker. The caller tests do not establish real database concurrency or a
+complete Telegram flow.
 
 ## 4. Run the real database and RabbitMQ tests
 
