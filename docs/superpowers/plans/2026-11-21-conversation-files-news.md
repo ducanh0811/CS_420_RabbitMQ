@@ -36,11 +36,11 @@ Interface: `conversation_prompt(task: Task, history: list[Task], *, max_chars=80
 max_turns=6) -> str`; worker reads owned history only for ASK and supplies context
 to existing handler. Persist raw input, not duplicated prompts.
 
-- [ ] Write/run RED: ordinary input creates one deduplicated ASK; completed earlier
+- [x] Write/run RED: ordinary input creates one deduplicated ASK; completed earlier
   owned turns reach model; foreign/future/summary/failed rows do not; budget bounded.
-- [ ] Implement parser and worker memory using existing history seam, scoped by
+- [x] Implement parser and worker memory using existing history seam, scoped by
   user+chat. Bounded most-recent completed ASK turns survive process reconstruction.
-- [ ] Run focused tests and required full offline checks; update help, commit/push.
+- [x] Run focused tests and required full offline checks; update help, commit/push.
 
 ## Task 2: file provider and handler (independent document editor)
 
@@ -53,14 +53,14 @@ Interfaces: `DocumentSource.read(*, file_id: str, filename: str) -> str` async;
 accepts optional documents port. TelegramClient.download_file(file_id, *, max_bytes)
 returns bytes with streamed cap, validated getFile path, no implicit retries.
 
-- [ ] RED tests: bounded UTF-8 TXT/MD and valid PDF, corrupt/encrypted/scan-only/large
+- [x] RED tests: bounded UTF-8 TXT/MD and valid PDF, corrupt/encrypted/scan-only/large
   rejection; streamed download cap/path handling; old text summaries unchanged.
-- [ ] Implement 5 MiB download, 100 pages, 60000 extracted chars, parser subprocess
+- [x] Implement 5 MiB download, 100 pages, 60000 extracted chars, parser subprocess
   with deadline; useful user-facing document rejection without private details.
-- [ ] Verify focused offline tests. Primary wires optional per-task prompt_version
+- [x] Verify focused offline tests. Primary wires optional per-task prompt_version
   in SubmitTask, document caption/reply intake (no network in gateway), worker port,
   .env/settings only where needed; test duplicate update does not duplicate work.
-- [ ] Full offline checks; commit/push dependency and feature achievement together.
+- [x] Full offline checks; commit/push dependency and feature achievement together.
 
 ## Task 3: BBC source and NEWS task (independent news editor + primary contracts)
 
@@ -72,23 +72,23 @@ Interfaces: frozen `NewsArticle(title,url,text)` and async
 `NewsHandler(model, source)` implements NEWS v1. Fetch search pages then RSS fallback,
 allowlist BBC hosts/paths/redirects; bounded HTTP reads and article text.
 
-- [ ] RED tests: source deduplicates actual article links, excludes video/navigation,
+- [x] RED tests: source deduplicates actual article links, excludes video/navigation,
   keyword/category aliases, bounded source failures/shortfalls and forced source links.
-- [ ] Implement source with real BBC search HTML (public probe worked), article HTML
+- [x] Implement source with real BBC search HTML (public probe worked), article HTML
   extraction, sensible Vietnamese aliases; only source article data enters summary.
-- [ ] Primary RED tests then adds NEWS, `task.news.v1`, widening task-kind migration,
+- [x] Primary RED tests then adds NEWS, `task.news.v1`, widening task-kind migration,
   `/news` admission, registry/dashboard filter. Old v1 ASK/SUMMARIZE remain valid.
-- [ ] Run focused + full offline tests, migration/service tests, public BBC read-only
+- [x] Run focused + full offline tests, migration/service tests, public BBC read-only
   probe with real five article texts; commit/push verified achievement.
 
 ## Task 4: runtime and handoff (primary editor)
 
-- [ ] Add real SQL/broker workflow cases using fake AI/Telegram/file/news ports.
-- [ ] Review entire change against spec; reproduce/fix important findings with TDD.
-- [ ] Run Ruff, format, all offline tests and gated integrations; build package.
-- [ ] Stop only identified old bot processes, apply new migration and start new bot
+- [x] Add real SQL/broker workflow cases using fake AI/Telegram/file/news ports.
+- [x] Review entire change against spec; reproduce/fix important findings with TDD.
+- [x] Run Ruff, format, all offline tests and gated integrations; build package.
+- [x] Stop only identified old bot processes, apply new migration and start new bot
   roles. Keep unrelated services and dashboard intact; verify readiness/heartbeat.
-- [ ] Update command usage, memory/size/concurrency limits and self-test guide.
+- [x] Update command usage, memory/size/concurrency limits and self-test guide.
   Commit/push handoff. Ask user to try natural chat, attached file and `/news`.
 
 ## Execution ledger
@@ -109,3 +109,14 @@ AI calls running. Regression test reproduced it RED; explicit cancel-and-await
 cleanup fixed it GREEN with the whole offline suite passing. No other concrete
 blocking findings were reported. Runtime upgrade and manual Telegram acceptance
 remain to be recorded below.
+
+
+Runtime evidence: implementation commit `2586fcb` was pushed to dev-lda.
+The idle old bot was stopped, `uv sync --locked` passed, migration
+`6c3c2a1d8e90` was applied, and updated bot/dashboard processes were started.
+Read-back verified the migration revision, Telegram menu (news/summarize), NEWS
+broker binding, healthy four-role heartbeats, dashboard NEWS filter and JavaScript
+MIME types. The user has been asked to exercise the three Telegram flows.
+
+- [ ] Record the user's live Telegram acceptance for natural chat memory, file
+  summary and five-article NEWS. Automated checks do not claim live AI quality.
