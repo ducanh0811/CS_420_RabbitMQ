@@ -4,15 +4,15 @@ This plan divides the Telegram AI Task Assistant between two developers, with cl
 
 Planning basis: [module tree](module-tree.md) and [system design](system-design.md).
 The shared base has been extended by Member A with durable platform adapters and
-workflows, documented in the implementation handoff below. Member B still owns
-production Telegram and AI workflows. Both members should review the additive
-platform interfaces and transaction rules before merging and integrating callers.
+workflows, documented in the implementation handoff below. Member B now supplies
+the connected Telegram and AI runtime. Both members must review the additive
+platform interfaces and transaction rules before merging.
 See [development-contracts.md](development-contracts.md) for explicit limits and
 [CONTRIBUTING.md](../CONTRIBUTING.md) for the branch and review workflow.
 
 ## Member A implementation handoff
 
-Member A implementation is complete for A1 through A8. The platform has real PostgreSQL/RabbitMQ tests and an operational dispatcher. Teammate review is still pending; this status does not imply Member B's bot or the shared user-facing milestones are complete.
+Member A implementation is available for A1 through A8. The platform has real PostgreSQL/RabbitMQ tests and an operational dispatcher. Teammate review remains pending; implementation availability does not mark every shared acceptance milestone complete.
 
 | Task | Implementation delivered | Evidence |
 |---|---|---|
@@ -25,33 +25,38 @@ Member A implementation is complete for A1 through A8. The platform has real Pos
 | A7 | Status, heartbeat, queue counts, and explicit failed-message inspection | CLI checks and metadata-only inspection/requeue test |
 | A8 | Live service tests, explicitly gated shutdown checks, and operations guide | PostgreSQL and RabbitMQ outage recovery plus documented startup and handoff |
 
-Read [operations](member-a-operations.md) and [additive platform interfaces](member-a-platform-contracts.md). Member B can now connect admission, execution, and delivery through these interfaces. The existing in-memory fake does not yet implement every new platform operation; extending those workflow fakes belongs with Member B's caller tests.
+Read [Member A operations](member-a-operations.md), [platform interfaces](member-a-platform-contracts.md), and [Member B bot operations](member-b-operations.md). Bot workflows now use these interfaces. The extended in-memory fakes support serial caller scenarios; they do not establish SQL concurrency, isolation, or crash recovery.
 
 ## Scope and workload
 
 ### Member B implementation progress
 
-The domain and ports for B1 are available. The admission/query portion of B2 now
-includes `SubmitTask`, `GetTaskStatus`, and `ListTaskHistory`. Admission uses the
-existing atomic update-reservation seam and writes the task, accepted reply, and
-both outbox intents in one explicit transaction. Status exposes separate task and
-notification states; reads are scoped by user and chat, and history is limited to
-the latest ten tasks.
+B1-B8 implementation is available, including runtime composition, live HTTP
+adapters, command handling, independent execution/delivery retries, offline and
+real-service workflow tests, and the [bot operations guide](member-b-operations.md).
+Human peer review remains pending. On 21 November 2026, real `/ask` requests through
+`@hpt420Bot` and Gemini `gemini-3.5-flash-lite` completed in one AI attempt each,
+with saved results and delivered accepted/final chunk IDs. The user confirmed
+receiving the result. Polling is running; an external webhook deployment was not
+part of this local smoke test.
 
-Offline application tests cover duplicate and no-task updates, rollback on failed
-writes/commit, ownership, and delivery-state visibility. These are caller tests
-with in-memory snapshots, not new proof of PostgreSQL concurrency or recovery.
-B2 execution/B4 and B5 now have application orchestration: committed claims precede
-provider calls, task outcomes and notification intents commit before acknowledgement,
-and saved Telegram chunks survive independent delivery retries. HTTP adapters
-support Gemini, OpenAI-compatible text generation, and Telegram. Retry decisions
-use the stored first-claim budget, timeout/lifetime/input/output bounds, provider
-delay hints, and shared sending/admission rate gates.
+| Task | Implementation available | Evidence and remaining gate |
+|---|---|---|
+| B1 | Immutable task/notification rules, leases, ownership, and application ports | Offline lifecycle and boundary tests; human review pending |
+| B2 | Atomic admission, execution, owned status/history, and notification intents | Caller tests plus real SQL/RabbitMQ `/ask` and `/summarize` workflow cases |
+| B3 | Private-chat command intake, polling, secret-checked webhook, health/readiness | Offline boundary/runtime tests; external webhook deployment not verified |
+| B4 | Ask/summarize registry, Gemini/OpenAI-compatible/fake AI adapters, worker | Offline HTTP/worker tests, real-service fake-provider workflows, and real Gemini/Telegram `/ask` smoke |
+| B5 | Independent notifier, saved chunks, ordered replies, Telegram adapter | Offline chunk retry tests and real SQL/broker saved-ID-before-ack checks |
+| B6 | Frozen budgets, timeouts, lifetime/input/output bounds, provider hints and shared gates | Offline regressions plus platform gate/fencing tests |
+| B7 | Deterministic providers and offline/real-service end-to-end harnesses | Recorded: 246 offline tests, 22 platform integrations with 2 optional skips, 2 durable workflow cases; 7 offline bot cases are part of the offline count |
+| B8 | Command, startup, settings, restart, and feature/provider extension guidance | Operations guide available; human handoff review pending |
 
-Offline regressions cover completed redelivery, retry/exhaustion, stale claims,
-claim-commit delay, chunk replay and accepted-before-final ordering. B3 runtime
-wiring, B7 real-service acceptance, B8 operations documentation, and teammate
-review remain the next integration gates.
+Real-service workflow tests run the production gateway, dispatcher, worker,
+notifier, and consumer over isolated PostgreSQL/RabbitMQ, using fake external AI
+and Telegram providers. They establish committed results/chunks before broker
+acknowledgement and duplicate handling. Offline snapshots establish caller behavior
+only. An external response lost before its success is recorded can still repeat a
+provider call or Telegram reply.
 
 Build the agreed first-version features: /start, /help, /ask, /summarize, /status, /history, bounded retries, and failed-job inspection. Use Python, PostgreSQL, and RabbitMQ as proposed. Keep PDF, voice, document retrieval, conversation memory, and a web dashboard for later.
 
@@ -120,7 +125,7 @@ B4 includes execution and the worker entrypoint; A4 supplies the generic RabbitM
 
 ## File ownership and review boundaries
 
-Paths below are planned implementation paths, relative to the repository root. Shared ownership means joint review; keep one primary editor per pull request to limit merge conflicts.
+Paths below are implementation ownership boundaries, relative to the repository root. Shared ownership means joint review; keep one primary editor per pull request to limit merge conflicts.
 
 | Area | Primary owner | Required coordination |
 |---|---|---|
@@ -163,20 +168,22 @@ M1 includes transactional outbox writes from the start. M3 expands interruption 
 
 Each item needs an observable result in the database, broker, fake call log, or Telegram response. A leads infrastructure fault setup; B leads application assertions. Both run and review the completed scenarios.
 
-- [ ] /ask and /summarize produce persisted results and the expected replies.
-- [ ] /status distinguishes completed computation from pending or failed reply delivery.
-- [ ] /history returns the caller's latest ten tasks; cross-user and cross-chat access is denied.
-- [ ] Repeated delivery of the same Telegram update creates one task and one set of reply intents.
+Checked items below have automated evidence from the recorded offline/platform/workflow runs; real polling/Gemini `/ask` also passed its smoke test. Human peer review, worker termination, and optional service-outage demonstrations remain separate acceptance work.
+
+- [x] /ask and /summarize produce persisted results and the expected replies.
+- [x] /status distinguishes completed computation from pending or failed reply delivery.
+- [x] /history returns the caller's latest ten tasks; cross-user and cross-chat access is denied.
+- [x] Repeated delivery of the same Telegram update creates one task and one set of reply intents.
 - [ ] With one sequential worker, jobs run one at a time; adding a second worker permits independent tasks to overlap. Do not assert completion order across workers.
 - [ ] Stopping a worker during processing permits recovery within the configured lease/reconciliation behavior; completed tasks are not recomputed after redelivery.
-- [ ] A late worker holding a stale lease token cannot overwrite a recovered task outcome.
+- [x] A late worker holding a stale lease token cannot overwrite a recovered task outcome.
 - [ ] Broker downtime after admission leaves the saved task recoverable through the outbox.
-- [ ] A dispatcher interruption around publication can cause duplicate delivery without duplicate committed task results.
-- [ ] Temporary AI errors retry within the budget; permanent errors or exhaustion record a failed task and failure intent.
-- [ ] Malformed broker messages enter the failed-message inspection path without an immediate requeue loop.
-- [ ] A Telegram send failure retries delivery of the saved text without another AI call; known successful chunks are skipped.
-- [ ] Expired notification and outbox claims recover; active claims are not stolen early.
-- [ ] Missing configuration produces a useful startup error, and logs do not expose tokens or full prompt content.
+- [x] A dispatcher interruption around publication can cause duplicate delivery without duplicate committed task results.
+- [x] Temporary AI errors retry within the budget; permanent errors or exhaustion record a failed task and failure intent.
+- [x] Malformed broker messages enter the failed-message inspection path without an immediate requeue loop.
+- [x] A Telegram send failure retries delivery of the saved text without another AI call; known successful chunks are skipped.
+- [x] Expired notification and outbox claims recover; active claims are not stolen early.
+- [x] Missing configuration produces a useful startup error, and logs do not expose tokens or full prompt content.
 
 Uncertain external HTTP outcomes can still repeat an AI call or Telegram reply. Include that limitation in the demo explanation; do not claim exactly-once external delivery.
 

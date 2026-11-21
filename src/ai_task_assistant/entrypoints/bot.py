@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import logging
+import sys
 
 from ai_task_assistant.bootstrap.bot import run_consumer, run_polling
 from ai_task_assistant.bootstrap.logging import configure_logging
@@ -40,7 +41,19 @@ def main(default_role: str = "all") -> None:
     args = parser.parse_args()
     configure_logging()
     try:
-        asyncio.run(run(Settings(), role=args.role))
+        settings = Settings()
+        required = ("worker", "gateway", "notifier") if args.role == "all" else (args.role,)
+        for selected in required:
+            settings.validate_role(selected)
+        if args.role in {"all", "polling"} and settings.telegram_mode != "polling":
+            raise ValueError("Local polling requires ASSISTANT_TELEGRAM_MODE=polling")
+    except ValueError as error:
+        # Only local configuration validation runs in this block. Pydantic hides
+        # input values; role validators emit fixed descriptions without credentials.
+        print(f"Invalid configuration: {error}", file=sys.stderr)
+        raise SystemExit(1) from None
+    try:
+        asyncio.run(run(settings, role=args.role))
     except KeyboardInterrupt:
         pass
     except Exception as error:

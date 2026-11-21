@@ -30,8 +30,11 @@ pytestmark = pytest.mark.e2e
 def incoming(command, *, update_id=1, user_id=101, chat_id=202):
     return {
         "update_id": update_id,
-        "message": {"from": {"id": user_id}, "chat": {"id": chat_id, "type": "private"},
-                    "text": command},
+        "message": {
+            "from": {"id": user_id},
+            "chat": {"id": chat_id, "type": "private"},
+            "text": command,
+        },
     }
 
 
@@ -69,12 +72,30 @@ class Workflow:
         self.sender = sender or FakeTelegramSender()
         self.pending = []
         policy = RetryPolicy(max_attempts=2, delays=(5,))
-        self.gateway = TelegramGateway(self.uow, bot_id=11, bot_username="assistant",
-            submit=SubmitTask(self.uow, clock=self.clock), clock=self.clock)
-        self.worker = ExecuteTask(self.uow, build_demo_registry(model).get, clock=self.clock,
-            retry=policy, jitter=lambda: 0, timeout_seconds=timeout)
-        self.notifier = DeliverNotification(self.uow, self.sender, split_text,
-            clock=self.clock, sleep=self.clock.sleep, retry=policy, jitter=lambda: 0)
+        self.gateway = TelegramGateway(
+            self.uow,
+            bot_id=11,
+            bot_username="assistant",
+            submit=SubmitTask(self.uow, clock=self.clock),
+            clock=self.clock,
+        )
+        self.worker = ExecuteTask(
+            self.uow,
+            build_demo_registry(model).get,
+            clock=self.clock,
+            retry=policy,
+            jitter=lambda: 0,
+            timeout_seconds=timeout,
+        )
+        self.notifier = DeliverNotification(
+            self.uow,
+            self.sender,
+            split_text,
+            clock=self.clock,
+            sleep=self.clock.sleep,
+            retry=policy,
+            jitter=lambda: 0,
+        )
         self.dispatcher = Dispatcher(self.uow, self, clock=self.clock)
 
     def uow(self):
@@ -152,13 +173,23 @@ async def test_temporary_ai_error_or_timeout_retries_only_when_due_then_succeeds
     assert flow.task.status is TaskStatus.COMPLETED
     assert flow.task.attempt_count == len(flow.model.calls) == 2
     assert len(flow.sender.sent) == 2
-    assert [a.outcome for a in flow.store.task_attempts.values()] == ["retry_scheduled", "completed"]
+    assert [a.outcome for a in flow.store.task_attempts.values()] == [
+        "retry_scheduled",
+        "completed",
+    ]
 
 
-@pytest.mark.parametrize("errors,attempts,code", [
-    ([PermanentProviderError("bad")], 1, "ai_failed"),
-    ([TransientProviderError("busy"), TransientProviderError("busy")], 2, "ai_transient_exhausted"),
-])
+@pytest.mark.parametrize(
+    "errors,attempts,code",
+    [
+        ([PermanentProviderError("bad")], 1, "ai_failed"),
+        (
+            [TransientProviderError("busy"), TransientProviderError("busy")],
+            2,
+            "ai_transient_exhausted",
+        ),
+    ],
+)
 async def test_permanent_and_exhausted_ai_failures_emit_one_final_reply(errors, attempts, code):
     flow = Workflow(PlannedModel(errors))
     await flow.gateway.handle(incoming("/summarize failure"))

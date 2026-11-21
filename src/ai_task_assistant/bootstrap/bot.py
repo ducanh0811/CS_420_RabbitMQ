@@ -95,14 +95,32 @@ def build_notifier(settings, uow_factory, sender, *, bot_id: int) -> DeliverNoti
     )
 
 
-async def heartbeat(uow_factory, role: str, stop: asyncio.Event) -> None:
+async def heartbeat(
+    uow_factory,
+    role: str,
+    stop: asyncio.Event,
+    *,
+    retry_seconds: float = 5,
+) -> None:
     instance_id = uuid4()
     while not stop.is_set():
-        async with uow_factory() as uow:
-            await uow.controls.heartbeat(instance_id=instance_id, role=role, now=utcnow())
-            await uow.commit()
+        delay = 15
         try:
-            await asyncio.wait_for(stop.wait(), timeout=15)
+            async with uow_factory() as uow:
+                await uow.controls.heartbeat(instance_id=instance_id, role=role, now=utcnow())
+                await uow.commit()
+        except Exception as error:
+            logger.warning(
+                "heartbeat_dependency_unavailable",
+                extra={
+                    "event": "heartbeat_dependency_unavailable",
+                    "role": role,
+                    "error_type": type(error).__name__,
+                },
+            )
+            delay = retry_seconds
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=delay)
         except TimeoutError:
             pass
 
@@ -116,7 +134,10 @@ class GatewayRuntime:
 
     async def readiness(self) -> bool:
         async with self.database.uow() as uow:
-            status = await uow.controls.status(now=utcnow())
+            status = await uow.controls.status(
+                now=utcnow(),
+                stale_seconds=self.settings.heartbeat_stale_seconds,
+            )
         async with RabbitBroker(self.settings.rabbitmq_url.get_secret_value()):
             pass
         return {"dispatcher", "worker", "notifier"}.issubset(status["active_roles"])

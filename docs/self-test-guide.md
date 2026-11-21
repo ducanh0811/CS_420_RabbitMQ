@@ -1,8 +1,8 @@
 # Self-test guide
 
-This guide tests the completed Member A platform: PostgreSQL storage, RabbitMQ transport, transactional outbox, dispatcher, and lease recovery. Member B still needs to connect Telegram commands, AI execution, and reply delivery before you can test the complete bot in Telegram.
+This guide checks PostgreSQL storage, RabbitMQ transport, transactional outbox, dispatcher, lease recovery, and connected bot workflow tests. The bot runtime is implemented; see [bot operations](member-b-operations.md) for Telegram startup and commands. Real polling/Gemini `/ask` replies were verified on 21 November 2026 with saved results and delivered chunk IDs.
 
-Run the commands in **PowerShell**, from the project folder. You need Python 3.12, uv, Docker Desktop, and your existing .env file. These platform checks do not call paid AI or send Telegram messages.
+Run the commands in **PowerShell**, from the project folder. You need Python 3.12, uv, Docker Desktop, and your existing .env file. The platform and fake-provider workflow checks below do not call paid AI or send Telegram messages. Starting the bot runtime in the operations guide does use Telegram.
 
 ## 1. Install dependencies and start the platform
 
@@ -36,7 +36,7 @@ Expected results:
 - migrate has exited with code 0; it is a one-time migration job.
 - The JSON status has healthy: true, postgres: reachable, rabbitmq: reachable, and dispatcher in active_roles.
 
-On a fresh database, tasks and notifications are empty, pending_outbox is 0, and queue depths are 0. **Zero consumers is expected at this stage**: the dispatcher publishes work; Member B's worker and notifier will consume it.
+On a fresh database, tasks and notifications are empty, pending_outbox is 0, and queue depths are 0. **Zero consumers is expected with this platform-only startup**: the dispatcher publishes work. Start the implemented worker and notifier using [bot operations](member-b-operations.md) to consume application work.
 
 To inspect recent dispatcher events:
 
@@ -52,12 +52,12 @@ uv run ruff format --check .
 uv run pytest -m "not integration"
 ~~~
 
-All three commands should exit successfully. The last verified offline result was
-**130 passed**, including Member B admission/query caller tests. These tests cover
-domain rules, message validation, configuration, fake AI features, admission
-rollback/deduplication, owned status/history, and module boundaries. They also work
-without Docker. The caller tests do not establish real database concurrency or a
-complete Telegram flow.
+All three commands should exit successfully. The recorded handoff result is
+**246 offline tests passed**, including seven bot workflow cases. These cover domain
+rules, validation, configuration, commands, ownership, duplicates, retries,
+partial delivery, readiness, and module boundaries. They work without Docker.
+Serial caller fakes do not establish SQL isolation, crash recovery, or real
+external API behavior.
 
 ## 4. Run the real database and RabbitMQ tests
 
@@ -86,7 +86,17 @@ For example:
 uv run pytest tests/integration/test_dispatch_recovery.py --run-integration -v
 ~~~
 
-These are real platform integration checks. Their test callbacks do not establish that the production Telegram/AI workflow is implemented.
+Also run the production gateway, worker, notifier, dispatcher, and consumer path
+with real PostgreSQL/RabbitMQ and deterministic AI/Telegram providers:
+
+~~~powershell
+uv run pytest tests/e2e/test_durable_bot_workflow.py --run-integration -v
+~~~
+
+The recorded result is **2 passed**, one `/ask` and one `/summarize` case. These
+verify saved results and successful chunk IDs before acknowledgement, duplicate
+update/task delivery, and accepted/final ordering. They do not contact Telegram or
+a real AI provider. Follow bot operations for that separate manual smoke test.
 
 ## 5. Inspect the database and queues yourself
 
@@ -152,10 +162,10 @@ This stops the services and retains database and broker data. Start them again w
 | Missing tables or a migration error | Inspect docker compose logs migrate; rerun the step 1 startup command after resolving the error. |
 | Dispatcher heartbeat is missing | Check docker compose ps and docker compose logs --tail 20 dispatcher; start the platform profile and allow a cycle to register its heartbeat. |
 | Two integration tests are skipped | Expected without --run-fault-injection. |
-| The HTTP skeleton returns 503 from /health/ready | Expected until Member B implements the gateway readiness checks. Use the platform status command for Member A's services. |
-| Sending /ask in Telegram gets no reply | The Telegram-to-result workflow still belongs to Member B. Platform tests do not start a bot. |
-| assistant-check or assistant-demo rejects AI_PROVIDER | ASSISTANT_AI_PROVIDER is a provider name, currently fake, rather than an API key. These optional fake-demo commands are separate from this platform test flow. |
+| HTTP returns 503 from /health/ready | Default create_app has no live dependencies. Use create_live_app in webhook mode; check database/broker access and dispatcher, worker, and notifier heartbeats. |
+| Sending /ask in Telegram gets no reply | Platform-only startup does not start intake, worker, or notifier. Follow bot operations, confirm token identity, all four roles, provider settings, and /status delivery state. |
+| Configuration rejects AI_PROVIDER | ASSISTANT_AI_PROVIDER is the name fake, gemini, or openai. Store the key separately in ASSISTANT_AI_API_KEY; a real provider also needs ASSISTANT_AI_MODEL. |
 
 When reporting a failure, share the command, failing test name, and sanitized error output. Keep .env, tokens, connection credentials, and private message content out of screenshots and commits.
 
-For operational details and recovery limits, see [Member A operations](member-a-operations.md). For the remaining team work, see [the task distribution](team-task-distribution.md).
+For operational details and recovery limits, see [Member A operations](member-a-operations.md). For bot startup and feature extension, see [Member B operations](member-b-operations.md). For implementation and review status, see [the task distribution](team-task-distribution.md).

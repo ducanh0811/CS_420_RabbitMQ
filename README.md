@@ -4,10 +4,10 @@ Python foundation for a two-member Telegram AI task assistant using PostgreSQL a
 RabbitMQ. Python 3.12 and the committed `uv.lock` give both developers the same
 dependencies on Windows and Linux.
 
-The intended bot accepts `/ask` and `/summarize`, reports task and delivery status
+The bot accepts `/ask` and `/summarize`, reports task and delivery status
 with `/status`, and lists recent tasks with `/history`. `/start` and `/help` explain
-usage. These Telegram commands are planned; the current runnable demo uses fake AI
-in one process.
+usage. Telegram intake, AI execution, and independent reply delivery run locally
+as one process or separate roles. The original in-process fake demo remains available.
 
 ## Agent starting point
 
@@ -35,7 +35,7 @@ Read additional context when the task needs it:
 | Change broker setup or queue arguments | [RabbitMQ guide](infra/rabbitmq/README.md) |
 | Add database models or schema revisions | [Migration guide](migrations/README.md) |
 
-## Intended processing flow
+## Processing flow
 
 ```text
 Telegram -> gateway -> PostgreSQL task + outbox in one transaction
@@ -43,7 +43,7 @@ outbox -> dispatcher -> RabbitMQ -> worker -> saved result + notification intent
 notification outbox -> dispatcher -> RabbitMQ -> notifier -> Telegram
 ```
 
-This is the target flow. PostgreSQL will own durable state; RabbitMQ will transport
+This flow is implemented. PostgreSQL owns durable state; RabbitMQ transports
 references to work. Computation and reply delivery have separate outcomes and retry
 budgets. A completed AI task can still have a pending or failed Telegram reply.
 The shared contracts document defines commit, acknowledgement, and lease rules.
@@ -59,17 +59,22 @@ Member A's platform now includes:
 - Dispatcher process, payload-free health/status and failed-message inspection, and an optional Docker Compose platform profile.
 - Offline checks plus real PostgreSQL/RabbitMQ persistence, concurrency, and failure tests.
 
-The shared fake features and health-only HTTP skeleton remain available. Member B's
-admission and owned status/history application use cases now call the existing
-platform interfaces and have offline caller tests. Execution and independent
-notification orchestration now include bounded retries, saved budgets, fencing,
-and persisted chunk progress; HTTP adapters support Gemini, OpenAI-compatible AI,
-and Telegram. Runtime intake/wiring and full user-facing acceptance are the next
-integration steps. A fake feature demonstration is not the production bot.
+Member B now includes private-chat commands, polling and secret-checked webhook
+intake, task execution, independent notification delivery with saved chunks,
+Gemini/OpenAI-compatible AI adapters, and local role composition. Real SQL/RabbitMQ
+end-to-end tests exercise `/ask` and `/summarize` using fake AI and Telegram
+providers. Offline scenarios cover commands, ownership, duplicate updates, retries,
+and partial delivery. On 21 November 2026, real `/ask` requests through
+`@hpt420Bot` and Gemini `gemini-3.5-flash-lite` saved completed results and delivered
+both accepted/final replies; the user confirmed receiving the result. Human peer
+review remains pending.
 
-Follow the [step-by-step self-test guide](docs/self-test-guide.md) to start the platform and verify it yourself.
-
-Start with [Member A operations](docs/member-a-operations.md) and the [additive platform interfaces](docs/member-a-platform-contracts.md). The integration tests exercise real SQL and broker behavior; the fake demo does not establish those guarantees.
+Start with [bot operations](docs/member-b-operations.md) to configure and run the
+bot, or the [step-by-step self-test guide](docs/self-test-guide.md) to check the
+platform. [Member A operations](docs/member-a-operations.md) and the
+[platform interfaces](docs/member-a-platform-contracts.md) describe persistence,
+transport, and recovery guarantees. Serial memory fakes do not establish SQL
+concurrency or crash recovery.
 
 ## Source navigation
 
@@ -86,11 +91,11 @@ Paths below are relative to `src/ai_task_assistant/`, except the test paths.
 | features/ | Existing ask/summarize handlers receive the AI port |
 | adapters/outbound/postgres/ | Models, repositories, unit of work, operational controls |
 | adapters/outbound/rabbitmq/ | Topology, connections, confirmed publisher, validated consumer |
-| bootstrap/ | Shared settings, fake-demo composition, platform wiring and safe logging |
-| entrypoints/ | Dispatcher and platform CLI, fake demo, and health-only HTTP app |
+| bootstrap/ | Shared settings, bot/provider composition, platform wiring and safe logging |
+| entrypoints/ | Bot/polling/worker/notifier roles, dispatcher, platform CLI, fake demo, and live webhook app |
 | tests/integration/ | Real platform behavior plus explicitly gated local outage checks |
 
-Member B should implement callers against application/ports/platform.py and the original storage interfaces. Read [platform contracts](docs/member-a-platform-contracts.md) before writing the admission, execution, and delivery workflows. The in-memory fake remains a single-process demonstration and does not implement the complete durable platform interface.
+Bot workflows call application/ports/platform.py and the original storage interfaces. Read [platform contracts](docs/member-a-platform-contracts.md) before extending them. The in-memory workflow fake supports serial caller tests; real SQL/broker tests establish persistence and transport behavior.
 
 ## Local setup
 
@@ -104,9 +109,9 @@ cd CS_420_RabbitMQ
 uv sync --locked
 ```
 
-Copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell,
-`cp .env.example .env` in Bash). The checked-in credentials are for local development.
-Do not commit tokens or real connection strings.
+Keep an existing `.env`. Only on a new checkout without one, copy `.env.example`
+to `.env` and fill in private settings. The checked-in service credentials are for
+local development. Do not commit tokens or real connection strings.
 
 ```sh
 uv run assistant-check
@@ -145,23 +150,34 @@ concurrency, publication, acknowledgement, and recovery behavior. Explicit servi
 shutdown tests require an additional --run-fault-injection flag and are documented
 in [operations](docs/member-a-operations.md). Named volumes retain application data.
 
-Run the HTTP skeleton:
+Run the Telegram bot from PowerShell after configuring the existing `.env`:
 
-```sh
-uv run uvicorn ai_task_assistant.entrypoints.web:create_app --factory --reload
+```powershell
+docker compose up -d --wait postgres rabbitmq
+uv run alembic upgrade head
+uv run python -m ai_task_assistant.entrypoints.bot
 ```
 
-`GET /health/live` returns 200. `GET /health/ready` deliberately returns 503 until
-the real gateway and its dependency readiness checks are implemented. No Telegram
-webhook is active yet. `docker build -t cs420-assistant .` builds this same skeleton;
-`docker run --rm -p 127.0.0.1:8000:8000 cs420-assistant` runs it.
+This starts polling, dispatcher/recovery, worker, and notifier locally. Set
+`ASSISTANT_TELEGRAM_BOT_TOKEN`, `ASSISTANT_AI_PROVIDER` (`gemini`, `openai`, or
+`fake`), and, for a real provider, `ASSISTANT_AI_API_KEY` and `ASSISTANT_AI_MODEL`.
+The provider name and API key are separate settings. See
+[bot operations](docs/member-b-operations.md) for separate processes, webhook
+setup, all command examples, bounds, and restart behavior.
+
+The live webhook factory is `ai_task_assistant.entrypoints.web:create_live_app`;
+it requires webhook mode, a secret, and separate dispatcher/worker/notifier roles.
+Never run polling concurrently with webhook intake. The injectable `create_app`
+factory reports readiness 503 without live dependencies. The existing Docker image
+still starts that default factory; use the host bot commands above for the full
+local flow.
 
 ## Two-member workflow
 
 | Member | Main editing area | First independent task |
 |---|---|---|
 | A: `MEMBER_A` | PostgreSQL, RabbitMQ, outbox, migrations, infrastructure, dependencies | Maintain the implemented platform and review Member B integration |
-| B: `MEMBER_B` | Task use cases, Telegram, AI features, worker/notifier orchestration | B2 execution/B4: connect handlers and commit results before acknowledgement |
+| B: `MEMBER_B` | Task use cases, Telegram, AI features, worker/notifier orchestration | B1-B8 implemented; real polling/Gemini smoke verified; human peer review pending |
 
 Use one branch per task (`feat/a2-postgres`, `feat/b2-submit-task`), one editor per
 shared file per PR, and peer review before merging. Update from `main` before
