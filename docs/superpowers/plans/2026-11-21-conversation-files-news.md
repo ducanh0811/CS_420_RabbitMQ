@@ -120,3 +120,9 @@ MIME types. The user has been asked to exercise the three Telegram flows.
 
 - [ ] Record the user's live Telegram acceptance for natural chat memory, file
   summary and five-article NEWS. Automated checks do not claim live AI quality.
+
+Live observation: the user submitted a real PDF through Telegram after deployment.
+Its `summarize` / `file-v1` task completed in one attempt with a saved 1,266-character
+result; both accepted and final notifications are recorded delivered. Ordinary ASK
+tasks also completed and delivered after deployment. No live NEWS task has arrived
+yet, and semantic memory acceptance has not been confirmed by the user.

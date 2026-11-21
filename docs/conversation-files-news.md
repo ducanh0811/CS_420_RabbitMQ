@@ -100,6 +100,12 @@ providers and assert results/chunks commit before acknowledgement. A public
 read-only BBC probe retrieved five actual article bodies; this does not establish
 live AI summary quality. Confirm the three user flows in Telegram for handoff.
 
+After deployment on 21 November 2026, a user-submitted real PDF completed in one
+attempt with its saved summary and both Telegram notification deliveries recorded.
+Ordinary chat also completed/delivered. Live NEWS and semantic memory acceptance
+remain pending; the five-source BBC network check and automated tests are separate
+evidence.
+
 References: [Telegram getFile](https://core.telegram.org/bots/api#getfile),
 [pypdf extraction](https://pypdf.readthedocs.io/en/stable/user/extract-text.html),
 [BBC feeds](https://support.bbc.co.uk/platform/feeds/NewsFeeds.htm).
