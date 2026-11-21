@@ -24,7 +24,7 @@ AI calls, schema changes, or dependency changes. Loopback hosts/origins only.
   reader, dashboard entrypoint/composition, offline tests and documentation.
 - [x] Run offline lint/format/tests and real SQL/broker tests; launch locally and
   obtain manual acceptance of both tabs. Review and fix source-review findings.
-- [ ] Commit and push the verified achievement to dev-lda.
+- [x] Commit and push the verified achievement to dev-lda: `adbb1bb`.
 
 ## Verification record
 
