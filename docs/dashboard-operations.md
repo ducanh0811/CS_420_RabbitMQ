@@ -78,6 +78,13 @@ check the Management plugin/HTTP endpoint and the AMQP user's permissions. All t
 standard queues must exist; the bot/dispatcher normally declares the topology.
 Do not purge queues to repair a dashboard connection error.
 
+If the page appears but both history loading and tab navigation are inactive,
+check `/static/app.js` in the browser Network panel. JavaScript modules require a
+JavaScript content type. The dashboard explicitly serves `.js`/`.mjs` as
+`text/javascript` and `.css` as `text/css`, regardless of Windows registry MIME
+associations. Regression tests simulate a host reporting these files as plain text.
+After updating/restarting the server, reload the page with Ctrl+F5.
+
 For manual acceptance, open each tab, select a conversation, filter/search, open and
 close an inspector, and check the layout at desktop and mobile widths. While the
 bot is running, submit `/ask` or `/summarize` in Telegram and observe the saved task,
@@ -88,7 +95,10 @@ No paid provider call is required for automated checks.
 Automated validation covers API bounds, bigint IDs, query escaping, partial source
 failures, SSE serialization and read-only broker requests. SQL integration tests use
 isolated migrated schemas. Static assets are included in the wheel. On 21 November
-2026 the project owner confirmed both tabs work after checking the local dashboard.
+2026 the project owner initially confirmed both tabs, then reported empty history
+and inactive navigation. Live HTTP inspection found `app.js` served as `text/plain`;
+the explicit MIME mapping above fixes the module-loading cause. API health/history
+checks alone had missed this frontend delivery failure.
 Automated browser visual checks were unavailable: Computer Use stopped because it
 could not determine Chrome's current URL confidently enough to enforce policy.
 Responsive rules are implemented; mobile-width visual acceptance is not recorded.

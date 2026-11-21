@@ -43,6 +43,15 @@ AI calls, schema changes, or dependency changes. Loopback hosts/origins only.
   This has not been replaced by another browser automation route.
   Mobile-width visual acceptance is not recorded.
 
+## Follow-up: inactive frontend
+
+The user subsequently reported empty history and inactive workflow navigation.
+Live requests showed history API data available but `app.js` returned `text/plain`
+because of the host MIME association. Explicit dashboard asset content types now
+override host defaults. Three regression cases fail before the fix and pass after
+it; the full offline suite now has 266 passing tests. The earlier API/module smoke
+check only verified the MIME of `history.mjs`, missing the entry module `app.js`.
+
 ## API contract
 
 `GET /api/dashboard/conversations?q=&status=&kind=&limit=50&offset=0`

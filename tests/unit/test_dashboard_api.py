@@ -1,5 +1,6 @@
 import httpx
 import pytest
+import starlette.responses
 
 from ai_task_assistant.entrypoints.dashboard import create_app
 
@@ -25,6 +26,25 @@ class Reader:
 class Metrics:
     async def snapshot(self):
         return {"queues": []}
+
+
+@pytest.mark.parametrize(
+    ("asset", "expected"),
+    [("app.js", "text/javascript"), ("history.mjs", "text/javascript"), ("app.css", "text/css")],
+)
+async def test_static_asset_mime_types_ignore_host_registry(monkeypatch, asset, expected):
+    # Windows can register .js as text/plain; browsers reject that for modules.
+    monkeypatch.setattr(
+        starlette.responses, "guess_type", lambda *args, **kwargs: ("text/plain", None)
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(reader=Reader(), metrics=Metrics())),
+        base_url="http://localhost",
+    ) as client:
+        response = await client.get("/static/" + asset)
+    assert response.status_code == 200
+    assert response.headers["content-type"].split(";")[0] == expected
+    assert response.headers["x-content-type-options"] == "nosniff"
 
 
 async def test_history_filters_and_pagination_reach_read_model():

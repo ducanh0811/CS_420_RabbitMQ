@@ -19,6 +19,21 @@ Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0, le=1000000)]
 
 
+class DashboardStaticFiles(StaticFiles):
+    """Serve browser assets independently of host MIME/Windows registry settings."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        media_type = {
+            ".js": "text/javascript",
+            ".mjs": "text/javascript",
+            ".css": "text/css",
+        }.get(Path(path).suffix)
+        if media_type and response.status_code in {200, 206, 304}:
+            response.headers["Content-Type"] = media_type + "; charset=utf-8"
+        return response
+
+
 def create_app(*, reader=None, metrics=None, monitor=None, runtime=None) -> FastAPI:
     if reader is not None and metrics is not None and monitor is None:
         monitor = SnapshotMonitor(reader, metrics)
@@ -138,7 +153,7 @@ def create_app(*, reader=None, metrics=None, monitor=None, runtime=None) -> Fast
             headers={"X-Accel-Buffering": "no", "Connection": "keep-alive"},
         )
 
-    app.mount("/static", StaticFiles(directory=STATIC, check_dir=False), name="static")
+    app.mount("/static", DashboardStaticFiles(directory=STATIC, check_dir=False), name="static")
     return app
 
 
