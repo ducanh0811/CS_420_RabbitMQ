@@ -36,5 +36,5 @@ def configure_logging() -> None:
     handler.setFormatter(JsonFormatter())
     logging.getLogger().handlers = [handler]
     logging.getLogger().setLevel(logging.INFO)
-    for name in ("aio_pika", "aiormq", "sqlalchemy.engine"):
+    for name in ("aio_pika", "aiormq", "sqlalchemy.engine", "httpx", "httpcore"):
         logging.getLogger(name).setLevel(logging.CRITICAL)

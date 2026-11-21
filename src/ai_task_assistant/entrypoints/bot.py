@@ -1,0 +1,58 @@
+"""Start the bot locally, or one independently runnable runtime role."""
+
+import argparse
+import asyncio
+import logging
+
+from ai_task_assistant.bootstrap.bot import run_consumer, run_polling
+from ai_task_assistant.bootstrap.logging import configure_logging
+from ai_task_assistant.bootstrap.platform import shutdown_event
+from ai_task_assistant.bootstrap.settings import Settings
+from ai_task_assistant.entrypoints.dispatcher import run as run_dispatcher
+
+
+async def run(settings: Settings, *, role: str = "all", stop: asyncio.Event | None = None):
+    stop = stop if stop is not None else shutdown_event()
+    if role == "all":
+        settings.validate_role("worker")
+        settings.validate_role("gateway")
+        settings.validate_role("notifier")
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(run_dispatcher(settings, stop=stop))
+            tasks.create_task(run_consumer(settings, "worker", stop=stop))
+            tasks.create_task(run_consumer(settings, "notifier", stop=stop))
+            tasks.create_task(run_polling(settings, stop=stop))
+    elif role == "polling":
+        await run_polling(settings, stop=stop)
+    elif role == "dispatcher":
+        await run_dispatcher(settings, stop=stop)
+    else:
+        await run_consumer(settings, role, stop=stop)
+
+
+def main(default_role: str = "all") -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--role",
+        choices=("all", "polling", "worker", "notifier", "dispatcher"),
+        default=default_role,
+    )
+    args = parser.parse_args()
+    configure_logging()
+    try:
+        asyncio.run(run(Settings(), role=args.role))
+    except KeyboardInterrupt:
+        pass
+    except Exception as error:
+        logging.getLogger(__name__).error(
+            "bot_start_failed",
+            extra={
+                "event": "bot_start_failed",
+                "error_type": type(error).__name__,
+            },
+        )
+        raise SystemExit(1) from None
+
+
+if __name__ == "__main__":
+    main()

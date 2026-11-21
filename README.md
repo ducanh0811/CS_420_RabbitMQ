@@ -61,10 +61,11 @@ Member A's platform now includes:
 
 The shared fake features and health-only HTTP skeleton remain available. Member B's
 admission and owned status/history application use cases now call the existing
-platform interfaces and have offline caller tests. Telegram intake, execution,
-real AI/Telegram adapters, worker/notifier orchestration, and the complete
-user-facing flow remain unfinished. A test callback or fake feature demonstration
-is not the production bot.
+platform interfaces and have offline caller tests. Execution and independent
+notification orchestration now include bounded retries, saved budgets, fencing,
+and persisted chunk progress; HTTP adapters support Gemini, OpenAI-compatible AI,
+and Telegram. Runtime intake/wiring and full user-facing acceptance are the next
+integration steps. A fake feature demonstration is not the production bot.
 
 Follow the [step-by-step self-test guide](docs/self-test-guide.md) to start the platform and verify it yourself.
 
@@ -80,7 +81,7 @@ Paths below are relative to `src/ai_task_assistant/`, except the test paths.
 | `contracts/messages.py` | Pydantic v1 broker envelopes, routing keys, and message parser; shared review |
 | `application/ports/` | Async storage/UoW, AI, publisher, and sender interfaces; shared review |
 | application/policies/ | Pure provider retry decisions; Member B owns normal provider retry orchestration |
-| application/tasks/ and application/notifications/ | Submit and owned status/history callers; execution and notification orchestration remain unfinished |
+| application/tasks/ and application/notifications/ | Atomic admission, owned queries, fenced execution and independent chunked delivery |
 | application/outbox/ | Dispatcher and expired task/send recovery |
 | features/ | Existing ask/summarize handlers receive the AI port |
 | adapters/outbound/postgres/ | Models, repositories, unit of work, operational controls |

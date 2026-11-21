@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from ai_task_assistant.application.tasks.queries import GetTaskStatus, ListTaskHistory
-from ai_task_assistant.application.tasks.submit import SubmitTask
+from ai_task_assistant.application.tasks.submit import AdmissionLimited, SubmitTask
 from ai_task_assistant.contracts.messages import NotificationMessage, TaskMessage
 from ai_task_assistant.domain.notifications import Notification, NotificationStatus
 from ai_task_assistant.domain.tasks import TaskKind, TaskStatus
@@ -230,3 +230,18 @@ async def test_history_returns_latest_ten_owned_tasks(task):
     result = await history.execute(user_id=101, chat_id=202)
     assert [t.id for t in result] == [t.id for t in reversed(owned[2:])]
     assert await history.execute(user_id=888, chat_id=202) == []
+
+
+async def test_admission_rate_limit_is_atomic_and_duplicate_does_not_use_budget(now):
+    store = MemoryStore()
+    clock = [now]
+    submit = SubmitTask(
+        lambda: MemoryUnitOfWork(store), clock=lambda: clock[0], admission_interval_seconds=2
+    )
+    await submit.execute(**request())
+    assert (await submit.execute(**request())).duplicate
+    with pytest.raises(AdmissionLimited):
+        await submit.execute(**request(update_id=21))
+    assert len(store.tasks) == len(store.updates) == 1
+    clock[0] += timedelta(seconds=2)
+    assert not (await submit.execute(**request(update_id=21))).duplicate

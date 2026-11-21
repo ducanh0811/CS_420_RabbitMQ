@@ -45,6 +45,7 @@ class Task:
     lease_until: datetime | None = None
     result_text: str | None = None
     error_code: str | None = None
+    attempt_limit: int | None = None
 
     def __post_init__(self) -> None:
         require_aware(self.created_at)
@@ -52,6 +53,8 @@ class Task:
             raise ValueError("Task input must contain text")
         if self.attempt_count < 0 or self.dispatch_generation < 0:
             raise ValueError("Attempt count and generation cannot be negative")
+        if self.attempt_limit is not None and self.attempt_limit <= 0:
+            raise ValueError("Saved attempt limit must be positive")
         if self.lease_until is not None:
             require_aware(self.lease_until)
         if self.status == TaskStatus.PROCESSING:
@@ -86,12 +89,14 @@ class Task:
             raise InvalidTransition("Only queued or retry-scheduled tasks can be claimed")
         if generation != self.dispatch_generation:
             raise StaleLease("Delivery generation is stale")
-        if self.attempt_count >= max_attempts:
+        budget = self.attempt_limit or max_attempts
+        if self.attempt_count >= budget:
             raise InvalidTransition("Attempt budget exhausted")
         return replace(
             self,
             status=TaskStatus.PROCESSING,
             attempt_count=self.attempt_count + 1,
+            attempt_limit=budget,
             lease_token=uuid4(),
             lease_until=now + timedelta(seconds=lease_seconds),
         )
@@ -133,7 +138,7 @@ class Task:
 
     def schedule_retry(self, *, token: UUID, now: datetime, max_attempts: int) -> Task:
         self._check_lease(token, now)
-        if self.attempt_count >= max_attempts:
+        if self.attempt_count >= (self.attempt_limit or max_attempts):
             raise InvalidTransition("Attempt budget exhausted; record failure instead")
         return replace(
             self,

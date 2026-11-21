@@ -21,6 +21,10 @@ class AdmissionResult:
     duplicate: bool
 
 
+class AdmissionLimited(ValueError):
+    """The caller should receive a deduplicated explanation instead of an AI task."""
+
+
 class SubmitTask:
     def __init__(
         self,
@@ -30,6 +34,7 @@ class SubmitTask:
         model_id: str = "fake-v1",
         prompt_version: str = "v1",
         max_input_chars: int = 12000,
+        admission_interval_seconds: float | None = None,
     ) -> None:
         if max_input_chars <= 0 or not model_id.strip() or not prompt_version.strip():
             raise ValueError("Positive input limit and nonempty model/prompt version are required")
@@ -38,6 +43,9 @@ class SubmitTask:
         self.model_id = model_id
         self.prompt_version = prompt_version
         self.max_input_chars = max_input_chars
+        if admission_interval_seconds is not None and admission_interval_seconds <= 0:
+            raise ValueError("Admission interval must be positive")
+        self.admission_interval_seconds = admission_interval_seconds
 
     async def execute(
         self,
@@ -77,6 +85,14 @@ class SubmitTask:
                 original = await uow.updates.find(bot_id=bot_id, update_id=update_id)
                 await uow.rollback()
                 return AdmissionResult(task_id=original, duplicate=True)
+            if self.admission_interval_seconds is not None:
+                ready = await uow.controls.acquire_rate(
+                    {f"admission:{bot_id}:{user_id}": self.admission_interval_seconds},
+                    now=now,
+                )
+                if ready > now:
+                    await uow.rollback()
+                    raise AdmissionLimited("Please wait before submitting another task.")
             await uow.tasks.add(task)
             accepted = Notification(
                 id=uuid4(),

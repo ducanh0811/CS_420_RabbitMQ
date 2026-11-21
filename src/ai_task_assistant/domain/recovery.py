@@ -14,7 +14,7 @@ def recover_task(task: Task, *, now: datetime, max_attempts: int) -> Task:
         raise ValueError("Attempt budget must be positive")
     if task.status != TaskStatus.PROCESSING or task.lease_until is None or task.lease_until > now:
         raise InvalidTransition("Only an expired processing lease can be recovered")
-    if task.attempt_count >= max_attempts:
+    if task.attempt_count >= (task.attempt_limit or max_attempts):
         return replace(
             task,
             status=TaskStatus.FAILED,
@@ -47,7 +47,7 @@ def recover_notification(
         return replace(
             notification, status=NotificationStatus.DELIVERED, lease_token=None, lease_until=None
         )
-    if notification.attempt_count >= max_attempts:
+    if notification.attempt_count >= (notification.attempt_limit or max_attempts):
         return replace(
             notification, status=NotificationStatus.FAILED, lease_token=None, lease_until=None
         )

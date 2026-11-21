@@ -39,3 +39,15 @@ Consumer callbacks return COMMITTED only after the durable next state exists, in
 controls.acquire_rate checks all named gates in one transaction. Returning now reserves all requested intervals; returning a later time reserves none. Commit a successful reservation before the send. controls.heartbeat and controls.status expose process liveness and payload-free operational counts. Gateway readiness remains a Member B integration task.
 
 These platform interfaces are implemented and exercised independently of the unfinished Member B bot workflows. Do not describe their tests as a completed production Telegram assistant.
+
+## Member B retry-budget handoff
+
+Task and notification snapshots now expose optional `attempt_limit`, matching the
+existing nullable PostgreSQL columns. First claim freezes the limit; subsequent
+application retries and expiry transitions use that saved budget even if runtime
+configuration changes. Dataclass-based SQL snapshot conversion maps the existing
+field directly; this is not a schema revision or v1 broker-envelope change.
+
+Member B is the sole editor of the snapshot addition in this milestone. Offline
+regressions cover configuration changes and refusing AI calls after an expired
+claim commit. Real SQL/broker acceptance and teammate review remain separate gates.

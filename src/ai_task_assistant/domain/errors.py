@@ -16,6 +16,10 @@ class TaskNotFound(LookupError):
 class TransientProviderError(Exception):
     """A provider failure may be retried within the application budget."""
 
+    def __init__(self, *args: object, retry_after: float | None = None) -> None:
+        super().__init__(*args)
+        self.retry_after = retry_after
+
 
 class PermanentProviderError(Exception):
     """Retrying without a configuration or input change is inappropriate."""

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Self
 
 from ai_task_assistant.domain.errors import TransientProviderError
 
@@ -25,3 +26,17 @@ class RetryPolicy:
         if not isinstance(error, TransientProviderError) or attempt_count >= self.max_attempts:
             return None
         return self.delays[attempt_count - 1]
+
+    def for_budget(self, attempt_limit: int) -> Self:
+        """Preserve the first-claim budget across configuration changes.
+
+        Configured delays still apply; missing later delays use capped exponential
+        defaults when a newly smaller configuration reads an older larger budget.
+        """
+        return RetryPolicy(
+            max_attempts=attempt_limit,
+            delays=tuple(
+                self.delays[i] if i < len(self.delays) else min(5 * 6**i, 300)
+                for i in range(attempt_limit - 1)
+            ),
+        )

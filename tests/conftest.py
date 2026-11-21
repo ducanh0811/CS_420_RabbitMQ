@@ -29,5 +29,14 @@ def now() -> datetime:
 
 
 @pytest.fixture
-def task() -> Task:
-    return Task.create(user_id=101, chat_id=202, kind=TaskKind.ASK, input_text="What is RabbitMQ?")
+def task(now: datetime) -> Task:
+    from uuid import uuid4
+
+    return Task(
+        id=uuid4(),
+        user_id=101,
+        chat_id=202,
+        kind=TaskKind.ASK,
+        input_text="What is RabbitMQ?",
+        created_at=now,
+    )

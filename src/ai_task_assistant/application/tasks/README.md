@@ -16,7 +16,10 @@ Each invocation opens a new unit of work through the injected factory.
 
 These application callers use `application/ports/` without importing concrete
 adapters or bootstrap. Offline tests use single-process snapshots and do not prove
-database isolation or crash recovery. Execution, worker orchestration, and Telegram
-intake remain to be implemented. Intake owns private-chat validation and
+database isolation or crash recovery. `ExecuteTask` claims and commits before
+calling an injected feature resolver; it then atomically saves the fenced result
+or retry/failure and its next outbox intents. Completed redelivery skips inference.
+Saved attempt budgets survive configuration changes, and inference is bounded by
+both task lifetime and remaining lease. Intake owns private-chat validation and
 deduplicated explanation replies for invalid input. Only bootstrap registers
 concrete feature handlers for future execution orchestration.

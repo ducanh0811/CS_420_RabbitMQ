@@ -31,12 +31,15 @@ class Notification:
     attempt_count: int = 0
     lease_token: UUID | None = None
     lease_until: datetime | None = None
+    attempt_limit: int | None = None
 
     def __post_init__(self) -> None:
         if not self.text.strip():
             raise ValueError("Notification requires text")
         if min(self.ordinal, self.dispatch_generation, self.attempt_count) < 0:
             raise ValueError("Notification counters cannot be negative")
+        if self.attempt_limit is not None and self.attempt_limit <= 0:
+            raise ValueError("Saved attempt limit must be positive")
 
         if self.lease_until is not None:
             require_aware(self.lease_until)
@@ -54,15 +57,16 @@ class Notification:
             raise ValueError("Lease and attempt budget must be positive")
         if generation != self.dispatch_generation:
             raise StaleLease("Notification generation is stale")
-        if (
-            self.status not in (NotificationStatus.PENDING, NotificationStatus.RETRY_SCHEDULED)
-            or self.attempt_count >= max_attempts
-        ):
+        if self.status not in (
+            NotificationStatus.PENDING,
+            NotificationStatus.RETRY_SCHEDULED,
+        ) or self.attempt_count >= (self.attempt_limit or max_attempts):
             raise InvalidTransition("Notification is active, terminal, or exhausted")
         return replace(
             self,
             status=NotificationStatus.SENDING,
             attempt_count=self.attempt_count + 1,
+            attempt_limit=self.attempt_limit or max_attempts,
             lease_token=uuid4(),
             lease_until=now + timedelta(seconds=lease_seconds),
         )
@@ -89,7 +93,7 @@ class Notification:
 
     def schedule_retry(self, *, token: UUID, now: datetime, max_attempts: int) -> Notification:
         self._check_lease(token, now)
-        if self.attempt_count >= max_attempts:
+        if self.attempt_count >= (self.attempt_limit or max_attempts):
             raise InvalidTransition("Notification attempt budget exhausted")
         return replace(
             self,

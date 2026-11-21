@@ -41,8 +41,17 @@ the latest ten tasks.
 Offline application tests cover duplicate and no-task updates, rollback on failed
 writes/commit, ownership, and delivery-state visibility. These are caller tests
 with in-memory snapshots, not new proof of PostgreSQL concurrency or recovery.
-B2 execution and B3-B8 runtime integration remain unfinished; peer review and the
-shared real-service acceptance milestones are still required.
+B2 execution/B4 and B5 now have application orchestration: committed claims precede
+provider calls, task outcomes and notification intents commit before acknowledgement,
+and saved Telegram chunks survive independent delivery retries. HTTP adapters
+support Gemini, OpenAI-compatible text generation, and Telegram. Retry decisions
+use the stored first-claim budget, timeout/lifetime/input/output bounds, provider
+delay hints, and shared sending/admission rate gates.
+
+Offline regressions cover completed redelivery, retry/exhaustion, stale claims,
+claim-commit delay, chunk replay and accepted-before-final ordering. B3 runtime
+wiring, B7 real-service acceptance, B8 operations documentation, and teammate
+review remain the next integration gates.
 
 Build the agreed first-version features: /start, /help, /ask, /summarize, /status, /history, bounded retries, and failed-job inspection. Use Python, PostgreSQL, and RabbitMQ as proposed. Keep PDF, voice, document retrieval, conversation memory, and a web dashboard for later.
 
