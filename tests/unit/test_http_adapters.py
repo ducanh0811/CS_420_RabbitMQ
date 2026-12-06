@@ -19,6 +19,9 @@ async def test_telegram_menu_advertises_file_summary_and_news():
         assert {row["command"] for row in commands} == {
             "start",
             "help",
+            "dathang",
+            "thanhtoan",
+            "baohanh",
             "summarize",
             "news",
             "history",
@@ -191,7 +194,11 @@ async def test_telegram_plain_text_and_intake_methods():
         assert await bot.get_updates(offset=11) == [{"update_id": 10}]
         assert await bot.get_webhook_info() == {"url": ""}
     assert requests[0][1] == {"chat_id": 9, "text": "<plain>"}
-    assert requests[2][1] == {"offset": 11, "timeout": 25, "allowed_updates": ["message"]}
+    assert requests[2][1] == {
+        "offset": 11,
+        "timeout": 25,
+        "allowed_updates": ["message", "callback_query"],
+    }
 
 
 async def test_telegram_rate_limit_hint_from_successful_http_error_envelope():

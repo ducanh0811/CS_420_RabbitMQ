@@ -6,6 +6,7 @@ import re
 import httpx
 
 from ai_task_assistant.application.ports.documents import DocumentRejected
+from ai_task_assistant.domain.commerce import extract_inline_keyboard
 from ai_task_assistant.domain.errors import PermanentProviderError, TransientProviderError
 
 
@@ -95,12 +96,22 @@ class TelegramClient:
         return data["result"]
 
     async def send_text(self, *, chat_id: int, text: str) -> int:
-        if not text.strip() or sum(2 if ord(c) > 0xFFFF else 1 for c in text) > 4096:
+        visible_text, reply_markup = extract_inline_keyboard(text)
+        if (
+            not visible_text.strip()
+            or sum(2 if ord(c) > 0xFFFF else 1 for c in visible_text) > 4096
+        ):
             raise PermanentProviderError("Telegram text must fit one nonempty chunk")
-        result = await self._call("sendMessage", {"chat_id": chat_id, "text": text})
+        payload: dict[str, object] = {"chat_id": chat_id, "text": visible_text}
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
+        result = await self._call("sendMessage", payload)
         if not isinstance(result, dict) or type(result.get("message_id")) is not int:
             raise PermanentProviderError("Telegram returned an invalid message identifier")
         return result["message_id"]
+
+    async def answer_callback_query(self, callback_query_id: str) -> None:
+        await self._call("answerCallbackQuery", {"callback_query_id": callback_query_id})
 
     async def get_me(self) -> dict:
         result = await self._call("getMe", {})
@@ -112,6 +123,9 @@ class TelegramClient:
         commands = [
             ("start", "Bắt đầu trò chuyện"),
             ("help", "Hướng dẫn sử dụng"),
+            ("dathang", "Đặt hàng Sản Phẩm A-H"),
+            ("thanhtoan", "Xác nhận thanh toán đơn hàng"),
+            ("baohanh", "Tra cứu đơn theo SĐT & bảo hành"),
             ("summarize", "Tóm tắt file TXT, Markdown hoặc PDF"),
             ("news", "Tóm tắt 5 bài BBC theo chủ đề"),
             ("history", "Lịch sử tác vụ của bạn"),
@@ -128,7 +142,7 @@ class TelegramClient:
         # timeout is the Telegram API long-poll parameter, not a coroutine deadline.
         if timeout < 0 or timeout > 50:
             raise ValueError("Polling timeout must be between zero and 50 seconds")
-        payload = {"timeout": timeout, "allowed_updates": ["message"]}
+        payload = {"timeout": timeout, "allowed_updates": ["message", "callback_query"]}
         if offset is not None:
             payload["offset"] = offset
         result = await self._call("getUpdates", payload, request_timeout=timeout + 10)

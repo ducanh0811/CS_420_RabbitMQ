@@ -15,6 +15,14 @@ class TelegramPolling:
         updates = await self.client.get_updates(offset=self.offset, timeout=30)
         for update in updates:
             await self.gateway.handle(update)
+            callback = update.get("callback_query")
+            if isinstance(callback, dict) and isinstance(callback.get("id"), str):
+                answer = getattr(self.client, "answer_callback_query", None)
+                if answer is not None:
+                    try:
+                        await answer(callback["id"])
+                    except Exception:
+                        pass
             self.offset = update["update_id"] + 1
         return self.offset
 

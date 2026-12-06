@@ -14,6 +14,9 @@ class TaskKind(StrEnum):
     ASK = "ask"
     SUMMARIZE = "summarize"
     NEWS = "news"
+    ORDER = "order"
+    PAYMENT = "payment"
+    WARRANTY = "warranty"
 
 
 class TaskStatus(StrEnum):

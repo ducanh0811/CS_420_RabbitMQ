@@ -11,6 +11,9 @@ TASK_EXCHANGE = "assistant.tasks"
 NOTIFICATION_EXCHANGE = "assistant.notifications"
 FAILED_EXCHANGE = "assistant.failed"
 TASK_QUEUE = "ai.text.q"
+ORDER_QUEUE = "service.order.q"
+PAYMENT_QUEUE = "service.payment.q"
+WARRANTY_QUEUE = "service.warranty.q"
 NOTIFICATION_QUEUE = "telegram.send.q"
 FAILED_QUEUE = "assistant.failed.q"
 
@@ -42,6 +45,18 @@ class Topology:
         return self.prefix + TASK_QUEUE
 
     @property
+    def order_queue(self):
+        return self.prefix + ORDER_QUEUE
+
+    @property
+    def payment_queue(self):
+        return self.prefix + PAYMENT_QUEUE
+
+    @property
+    def warranty_queue(self):
+        return self.prefix + WARRANTY_QUEUE
+
+    @property
     def notification_queue(self):
         return self.prefix + NOTIFICATION_QUEUE
 
@@ -50,8 +65,24 @@ class Topology:
         return self.prefix + FAILED_QUEUE
 
     @property
+    def task_queues(self):
+        return (
+            self.task_queue,
+            self.order_queue,
+            self.payment_queue,
+            self.warranty_queue,
+        )
+
+    @property
     def queues(self):
-        return self.task_queue, self.notification_queue, self.failed_queue
+        return (
+            self.task_queue,
+            self.order_queue,
+            self.payment_queue,
+            self.warranty_queue,
+            self.notification_queue,
+            self.failed_queue,
+        )
 
     @property
     def exchanges(self):
@@ -76,6 +107,13 @@ async def declare_topology(channel: AbstractChannel, *, topology: Topology | Non
     task_queue = await channel.declare_queue(topology.task_queue, durable=True, arguments=dlx)
     for key in ("task.ask.v1", "task.summarize.v1", "task.news.v1"):
         await task_queue.bind(tasks, routing_key=key)
+    for queue_name, routing_key in (
+        (topology.order_queue, "task.order.v1"),
+        (topology.payment_queue, "task.payment.v1"),
+        (topology.warranty_queue, "task.warranty.v1"),
+    ):
+        queue = await channel.declare_queue(queue_name, durable=True, arguments=dlx)
+        await queue.bind(tasks, routing_key=routing_key)
     notification_queue = await channel.declare_queue(
         topology.notification_queue, durable=True, arguments=dlx
     )

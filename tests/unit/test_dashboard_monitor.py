@@ -67,9 +67,12 @@ async def test_management_reads_three_known_queues_without_consuming():
             client, "http://localhost:15672", "amqp://user:pass@localhost/"
         )
         result = await reader.snapshot()
-    assert len(requests) == 3 and all(r.method == "GET" for r in requests)
+    assert len(requests) == 6 and all(r.method == "GET" for r in requests)
     assert {r.url.path.rsplit("/", 1)[-1] for r in requests} == {
         "ai.text.q",
+        "service.order.q",
+        "service.payment.q",
+        "service.warranty.q",
         "telegram.send.q",
         "assistant.failed.q",
     }

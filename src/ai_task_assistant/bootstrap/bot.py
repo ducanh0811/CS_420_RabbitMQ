@@ -30,8 +30,11 @@ from ai_task_assistant.bootstrap.settings import Settings
 from ai_task_assistant.contracts.messages import NotificationMessage, TaskMessage
 from ai_task_assistant.features.ask.handler import AskHandler
 from ai_task_assistant.features.news.handler import NewsHandler
+from ai_task_assistant.features.order.handler import OrderHandler
+from ai_task_assistant.features.payment.handler import PaymentHandler
 from ai_task_assistant.features.registry import FeatureRegistry
 from ai_task_assistant.features.summarize.handler import SummarizeHandler
+from ai_task_assistant.features.warranty.handler import WarrantyHandler
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +63,9 @@ def build_worker(settings, uow_factory, http) -> ExecuteTask:
     )
     registry.register(SummarizeHandler(model, documents=documents))
     registry.register(NewsHandler(model, BbcNewsSource(http)))
+    registry.register(OrderHandler())
+    registry.register(PaymentHandler())
+    registry.register(WarrantyHandler())
     return ExecuteTask(
         uow_factory,
         registry.get,
@@ -202,7 +208,13 @@ async def until_stopped(work, stop: asyncio.Event) -> None:
         await asyncio.gather(running, stopped, return_exceptions=True)
 
 
-async def run_consumer(settings: Settings, role: str, *, stop: asyncio.Event | None = None) -> None:
+async def run_consumer(
+    settings: Settings,
+    role: str,
+    *,
+    stop: asyncio.Event | None = None,
+    queue_name: str | None = None,
+) -> None:
     settings.validate_role(role)
     stop = stop if stop is not None else shutdown_event()
     database = build_database(settings)
@@ -211,29 +223,32 @@ async def run_consumer(settings: Settings, role: str, *, stop: asyncio.Event | N
             if role == "worker":
                 handler = build_worker(settings, database.uow, http)
                 message_type = TaskMessage
-                queue = "ai.text.q"
+                target_queues = (queue_name,) if queue_name else None
             else:
                 telegram = TelegramClient(http, settings.telegram_bot_token.get_secret_value())
                 identity = await telegram.get_me()
                 handler = build_notifier(settings, database.uow, telegram, bot_id=identity["id"])
                 message_type = NotificationMessage
-                queue = "telegram.send.q"
+                target_queues = (queue_name or "telegram.send.q",)
             while not stop.is_set():
                 try:
                     async with RabbitBroker(settings.rabbitmq_url.get_secret_value()) as rabbit:
-                        channel = await rabbit.consumer_channel(prefetch=1)
+                        queues = target_queues or rabbit.topology.task_queues
                         logger.info(
-                            "consumer_started", extra={"event": "consumer_started", "role": role}
+                            "consumer_started",
+                            extra={"event": "consumer_started", "role": role, "queues": queues},
                         )
                         async with asyncio.TaskGroup() as tasks:
                             tasks.create_task(heartbeat(database.uow, role, stop))
-                            tasks.create_task(
-                                RabbitConsumer(
-                                    channel,
-                                    queue_name=queue,
-                                    message_type=message_type,
-                                ).run(handler, stop=stop)
-                            )
+                            for queue in queues:
+                                channel = await rabbit.consumer_channel(prefetch=1)
+                                tasks.create_task(
+                                    RabbitConsumer(
+                                        channel,
+                                        queue_name=queue,
+                                        message_type=message_type,
+                                    ).run(handler, stop=stop)
+                                )
                 except Exception as error:
                     logger.error(
                         "consumer_dependency_unavailable",
