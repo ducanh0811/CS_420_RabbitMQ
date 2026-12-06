@@ -20,3 +20,6 @@ build/
 Thumbs.db
 *.log
 .scratch/
+
+# Browser automation (Playwright MCP) snapshots
+.playwright-mcp/
