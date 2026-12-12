@@ -22,27 +22,32 @@ class OrderHandler:
         if self._delay > 0:
             await asyncio.sleep(self._delay)
 
+        order_id_text = str(order.order_id) if order.order_id is not None else "<mã_đơn_UUID>"
+        order_id_line = f"- Mã đơn hàng: {order.order_id}\n" if order.order_id is not None else ""
+
         if order.payment_method == PaymentMethod.COD:
             payment_line = "Hình thức thanh toán: COD (Thanh toán khi giao hàng)."
+            status_target = str(order.order_id) if order.order_id is not None else "<UUID>"
             next_step = (
-                "Đơn hàng đã sẵn sàng giao. Dùng mã tác vụ (UUID) ở tin nhắn tiếp nhận "
-                "để tra cứu /status hoặc yêu cầu /baohanh."
+                f"Đơn hàng đã sẵn sàng giao. Dùng mã đơn {order_id_text} "
+                f"để tra cứu /status {status_target} hoặc yêu cầu /baohanh {order.phone}."
             )
         elif order.payment_method == PaymentMethod.BANK_TRANSFER:
             payment_line = "Hình thức thanh toán: Thanh toán chuyển khoản (Chờ xác nhận)."
             next_step = (
-                "Sau khi chuyển khoản, gửi: /thanhtoan <mã_đơn_UUID> "
+                f"Sau khi chuyển khoản, gửi: /thanhtoan {order_id_text} "
                 f"{order.phone} da_chuyen_khoan (hoặc đổi sang cod)."
             )
         else:
             payment_line = "Hình thức thanh toán: Thanh toán sau (Chưa chọn COD/Chuyển khoản)."
             next_step = (
-                "Khách có thể thanh toán sau bằng: /thanhtoan <mã_đơn_UUID> "
+                f"Khách có thể thanh toán sau bằng: /thanhtoan {order_id_text} "
                 f"{order.phone} da_chuyen_khoan (hoặc chọn cod)."
             )
 
         summary = (
             "ĐẶT HÀNG THÀNH CÔNG\n"
+            f"{order_id_line}"
             f"- Sản phẩm: {order.product.name} (Mã {order.product_code}) x {order.quantity}\n"
             f"- Đơn giá: {order.product.price_vnd:,}đ | Thành tiền: {order.total_vnd:,}đ\n"
             f"- Người nhận: {order.customer_name}\n"

@@ -114,7 +114,11 @@ async def test_full_order_payment_and_warranty_lifecycle():
 
         completed_order = store.tasks[order_task.id]
         assert completed_order.status == TaskStatus.COMPLETED
-        assert "Sản Phẩm B" in (completed_order.result_text or "")
+        order_result = completed_order.result_text or ""
+        assert "Sản Phẩm B" in order_result
+        assert f"- Mã đơn hàng: {order_task.id}" in order_result
+        assert f"/thanhtoan {order_task.id} 0901234567 da_chuyen_khoan" in order_result
+        assert "<mã_đơn_UUID>" not in order_result
 
         # 2. Payment step 1: check order with wrong phone -> rejected, no payment task created
         await gateway.handle(_update(2, f"/thanhtoan {order_task.id} 0999999999 da_chuyen_khoan"))
@@ -207,6 +211,11 @@ async def test_concurrent_multi_user_orders_and_payments():
         await asyncio.gather(*(worker(envelope(task)) for task in order_tasks))
 
     assert all(store.tasks[t.id].status == TaskStatus.COMPLETED for t in order_tasks)
+    assert all(
+        f"- Mã đơn hàng: {t.id}" in (store.tasks[t.id].result_text or "")
+        and f"/status {t.id}" in (store.tasks[t.id].result_text or "")
+        for t in order_tasks
+    )
 
 
 async def test_inline_keyboard_callback_buttons_and_duplicate_payment_guard():
@@ -229,6 +238,10 @@ async def test_inline_keyboard_callback_buttons_and_duplicate_payment_guard():
     async with httpx.AsyncClient() as http:
         worker = build_worker(settings, factory, http)
         await worker(envelope(order_task))
+        pay_later_result = store.tasks[order_task.id].result_text or ""
+        assert f"- Mã đơn hàng: {order_task.id}" in pay_later_result
+        assert f"/thanhtoan {order_task.id} 0912345678 da_chuyen_khoan" in pay_later_result
+        assert "<mã_đơn_UUID>" not in pay_later_result
 
         # 2. Request payment options -> includes inline keyboard buttons
         await gateway.handle(_update(2, f"/thanhtoan {order_task.id} 0912345678"))

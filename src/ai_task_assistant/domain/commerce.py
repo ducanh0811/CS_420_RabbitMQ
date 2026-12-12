@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from uuid import UUID
 
@@ -113,6 +113,7 @@ class OrderPayload:
     phone: str
     address: str
     payment_method: PaymentMethod = PaymentMethod.PAY_LATER
+    order_id: UUID | None = None
 
     def __post_init__(self) -> None:
         if self.product_code not in PRODUCT_CATALOG:
@@ -133,22 +134,26 @@ class OrderPayload:
     def total_vnd(self) -> int:
         return self.product.price_vnd * self.quantity
 
+    def with_order_id(self, order_id: UUID) -> OrderPayload:
+        return replace(self, order_id=order_id)
+
     def encode(self) -> str:
-        return json.dumps(
-            {
-                "product_code": self.product_code,
-                "quantity": self.quantity,
-                "customer_name": self.customer_name,
-                "phone": self.phone,
-                "address": self.address,
-                "payment_method": self.payment_method.value,
-            },
-            ensure_ascii=False,
-        )
+        payload: dict[str, object] = {
+            "product_code": self.product_code,
+            "quantity": self.quantity,
+            "customer_name": self.customer_name,
+            "phone": self.phone,
+            "address": self.address,
+            "payment_method": self.payment_method.value,
+        }
+        if self.order_id is not None:
+            payload["order_id"] = str(self.order_id)
+        return json.dumps(payload, ensure_ascii=False)
 
     @classmethod
     def decode(cls, raw: str) -> OrderPayload:
         data = json.loads(raw)
+        raw_order_id = data.get("order_id")
         return cls(
             product_code=str(data["product_code"]),
             quantity=int(data["quantity"]),
@@ -156,6 +161,7 @@ class OrderPayload:
             phone=str(data["phone"]),
             address=str(data["address"]),
             payment_method=PaymentMethod(str(data["payment_method"])),
+            order_id=UUID(str(raw_order_id)) if raw_order_id else None,
         )
 
 

@@ -18,6 +18,7 @@ from ai_task_assistant.contracts.messages import (
     NotificationMessage,
     TaskMessage,
 )
+from ai_task_assistant.domain.commerce import OrderPayload
 from ai_task_assistant.domain.errors import (
     InvalidTransition,
     PermanentProviderError,
@@ -110,6 +111,8 @@ class ExecuteTask:
             remaining = self.lifetime - (self.clock() - claimed.created_at).total_seconds()
             if remaining <= 0:
                 raise PermanentProviderError("task_lifetime_exceeded")
+            if claimed.kind == TaskKind.ORDER:
+                text = OrderPayload.decode(text).with_order_id(claimed.id).encode()
             async with asyncio.timeout(min(self.timeout, remaining, lease_remaining)):
                 generated = await self.resolve(claimed.kind).handle(
                     text,
