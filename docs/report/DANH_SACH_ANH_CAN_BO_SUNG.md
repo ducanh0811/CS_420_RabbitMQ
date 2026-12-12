@@ -1,5 +1,19 @@
 # Danh sách Hình ảnh & Chuẩn bị trước khi nộp / bảo vệ
 
+## Cập nhật PPTX ngày 12/12/2026
+
+Bản mới nhất: [CS420_Slide_RabbitMQ_cap_nhat.pptx](CS420_Slide_RabbitMQ_cap_nhat.pptx). Bản gốc đang mở có thay đổi chưa lưu nên lần thay ảnh news cuối được lưu sang file mới.
+
+PPTX đã được bổ sung ảnh thật S1, S3, S4, S5 và biên bản kết quả kiểm thử S6 tại slide 15–17. Speaker notes đã có lời thuyết trình cho 24 slide. Xem [kịch bản](KICH_BAN_THUYET_TRINH.md) và [đối chiếu hệ thống](REVIEW_SLIDE_VA_HE_THONG.md).
+
+- Ảnh S3 đã được thay bằng ảnh người dùng cung cấp: bản tin tiếng Việt kèm URL BBC của task `b071adb9`. Ảnh chỉ chụp các mục đầu. Kết quả `/news cook` thiếu nguồn trước đó được ghi riêng trong review.
+- Ảnh S4 là danh mục và hướng dẫn cú pháp, không phải chứng cứ thanh toán.
+- S6 là biên bản tổng hợp lệnh đã chạy, không giả làm ảnh terminal. Có một test hồi quy local chưa tracked thất bại.
+- File Word chưa được chỉnh trong lần này; S2 chỉ dùng cho Word nên chưa chụp. Các yêu cầu cũ bên dưới được giữ để tham khảo cho Word.
+- Chưa có video demo dự phòng. PPTX đã bỏ đường dẫn video chưa tồn tại. Thông tin trường, GVHD, họ tên và MSSV vẫn cần điền trước khi nộp.
+
+---
+
 Tài liệu này liệt kê toàn bộ các vị trí ảnh trong hai file báo cáo đã tạo:
 - Báo cáo Word: [`CS420_BaoCao_RabbitMQ.docx`](./CS420_BaoCao_RabbitMQ.docx)
 - Slide PowerPoint: [`CS420_Slide_RabbitMQ.pptx`](./CS420_Slide_RabbitMQ.pptx) *(20 slide chính + 4 slide Phụ lục A–D sau Q&A)*
