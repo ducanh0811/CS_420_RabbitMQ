@@ -1,5 +1,20 @@
 # Danh sách Hình ảnh & Chuẩn bị trước khi nộp / bảo vệ
 
+## Cập nhật Word ngày 13/12/2026 (Hoàn tất 14/14 hình ảnh)
+
+Báo cáo Word [`CS420_BaoCao_RabbitMQ.docx`](./CS420_BaoCao_RabbitMQ.docx) đã được bổ sung đầy đủ **6/6 ảnh thực tế** (`S1`–`S6`) và cập nhật toàn bộ chú thích + *Bảng tóm tắt danh mục hình ảnh và trạng thái chuẩn bị* (giữ nguyên trang bìa và logo từ commit `d9a43d1`):
+
+| Ký hiệu | Mã | File ảnh trong `images/` | Trạng thái |
+| :--- | :---: | :--- | :--- |
+| Hình 2.6 | S2 | `s2_docker_platform_status.png` | **Đã nhúng (Ảnh thực tế PNG)** — chạy thật Docker Compose, Alembic `9a4b7c2e1f03`, `setup-topology`, `platform status` |
+| Hình 2.7 | S1 | `s1_rabbitmq_management.png` | **Đã nhúng (Ảnh thực tế PNG)** — RabbitMQ Management UI (:15672) đủ 6 queues |
+| Hình 2.8 | S6 | `s6_pytest_verification.png` | **Đã nhúng (Ảnh thực tế PNG)** — chạy thật Ruff (167 files), Pytest Offline (347 passed), Integration (32 passed, 2 skipped), Node Test (2 passed) |
+| Hình 2.9 | S3 | `s3_telegram_ai_news.png` | **Đã nhúng (Ảnh thực tế PNG)** — Telegram `@hpt420Bot` bản tin tiếng Việt kèm link nguồn BBC (`b071adb9`) |
+| Hình 2.10 | S4 | `s4_telegram_commerce.png` | **Đã nhúng (Ảnh thực tế PNG)** — Telegram `@hpt420Bot` danh mục Sản Phẩm A–H và hướng dẫn `/dathang`, `/thanhtoan` |
+| Hình 2.11 | S5 | `s5_admin_dashboard.png` | **Đã nhúng (Ảnh thực tế PNG)** — Local Admin Dashboard (:8080) Workflow realtime và 4 Process Health Heartbeats |
+
+> **Lưu ý khi mở Word:** Nhấn **`Ctrl + A`** rồi **`F9`** → **Update entire table** để Word cập nhật lại số trang chính xác cho *Mục lục*, *Danh mục Hình ảnh* và *Danh mục Bảng biểu* sau khi 6 ảnh đã được nhúng.
+
 ## Cập nhật PPTX ngày 12/12/2026
 
 Bản mới nhất: [CS420_Slide_RabbitMQ_cap_nhat.pptx](CS420_Slide_RabbitMQ_cap_nhat.pptx). Bản gốc đang mở có thay đổi chưa lưu nên lần thay ảnh news cuối được lưu sang file mới.
